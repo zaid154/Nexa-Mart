@@ -69,8 +69,8 @@ function isWakeUpError(error) {
   return false;
 }
 
-const wakeUpMessage =
-  "Server is starting up. Please wait a moment and click Try again.";
+const networkErrorMessage =
+  "Unable to load data right now. Please try again.";
 
 // Ignore requests aborted by user navigation or component unmounting
 function isCancelled(error) {
@@ -96,9 +96,7 @@ function backoffDelay(attempt) {
   return Math.round(base * (0.75 + Math.random() * 0.5));
 }
 
-// Deduplicate health probes across concurrent requests during startup
 let warmingUp = null;
-let announcedWaking = false;
 
 function warmUpBackend() {
   if (!warmingUp) {
@@ -108,11 +106,6 @@ function warmUpBackend() {
       .finally(() => {
         warmingUp = null;
       });
-
-    if (typeof window !== "undefined") {
-      announcedWaking = true;
-      window.dispatchEvent(new CustomEvent("backend-waking"));
-    }
   }
 
   return warmingUp;
@@ -124,14 +117,7 @@ api.interceptors.response.use(
     const contentType = res.headers ? res.headers["content-type"] || "" : "";
 
     if (contentType.includes("text/html") || isHtmlPayload(res.data)) {
-      const err = new Error(wakeUpMessage);
-      err.isWakeUp = true;
-      return Promise.reject(err);
-    }
-
-    if (announcedWaking && typeof window !== "undefined") {
-      announcedWaking = false;
-      window.dispatchEvent(new CustomEvent("backend-ready"));
+      return Promise.reject(new Error(networkErrorMessage));
     }
 
     return res;
@@ -212,10 +198,8 @@ api.interceptors.response.use(
     // Build error message for user
     let message = "Something went wrong";
 
-    if (error.message && error.message.includes("waking up")) {
-      message = wakeUpMessage;
-    } else if (isWakeUpError(error)) {
-      message = wakeUpMessage;
+    if (isWakeUpError(error)) {
+      message = networkErrorMessage;
     } else if (response && response.data && response.data.message) {
       message = response.data.message;
     } else if (error.message) {

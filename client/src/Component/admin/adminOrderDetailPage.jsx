@@ -28,10 +28,17 @@ const AdminOrderDetail = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refunding, setRefunding] = useState(false);
+  const [savingShipment, setSavingShipment] = useState(false);
   const [newStatus, setNewStatus] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [adminNote, setAdminNote] = useState("");
   const [returnNote, setReturnNote] = useState("");
+  const [shipmentForm, setShipmentForm] = useState({
+    courierName: "",
+    trackingNumber: "",
+    trackingUrl: "",
+    estimatedDelivery: "",
+  });
   const [refundForm, setRefundForm] = useState({
     status: "none",
     amount: 0,
@@ -40,7 +47,7 @@ const AdminOrderDetail = () => {
     notes: "",
   });
 
-  // Load the order and copy its refund info into the refund form.
+  // Load the order and copy its refund & shipment info into the forms.
   const load = () => {
     setLoading(true);
     api
@@ -54,6 +61,15 @@ const AdminOrderDetail = () => {
           reason: r.reason || "",
           transactionId: r.transactionId || "",
           notes: r.notes || "",
+        });
+        const s = res.data.order.shipment || {};
+        setShipmentForm({
+          courierName: s.courierName || "",
+          trackingNumber: s.trackingNumber || "",
+          trackingUrl: s.trackingUrl || "",
+          estimatedDelivery: s.estimatedDelivery
+            ? new Date(s.estimatedDelivery).toISOString().slice(0, 10)
+            : "",
         });
       })
       .catch((err) => toast.error(err.message))
@@ -82,19 +98,53 @@ const AdminOrderDetail = () => {
 
   const a = order.shippingAddress || {};
 
-  // Move the order to the chosen next status.
+  // Build clean optional shipment payload (omitting empty ETA string).
+  const buildShipmentPayload = () => {
+    const payload = {
+      courierName: shipmentForm.courierName.trim(),
+      trackingNumber: shipmentForm.trackingNumber.trim(),
+      trackingUrl: shipmentForm.trackingUrl.trim(),
+    };
+    if (shipmentForm.estimatedDelivery) {
+      payload.estimatedDelivery = shipmentForm.estimatedDelivery;
+    }
+    return payload;
+  };
+
+  // Move the order to the chosen next status (optionally attaching shipment details when shipping).
   const updateStatus = async () => {
     if (!newStatus) {
       return;
     }
     try {
-      await api.put(`/admin/orders/${order._id}/status`, { status: newStatus, note: statusNote });
+      const body = { status: newStatus, note: statusNote };
+      if (newStatus === "shipped" || newStatus === "out_for_delivery") {
+        const shipment = buildShipmentPayload();
+        if (shipment.courierName || shipment.trackingNumber || shipment.trackingUrl || shipment.estimatedDelivery) {
+          body.shipment = shipment;
+        }
+      }
+      await api.put(`/admin/orders/${order._id}/status`, body);
       toast.success("Status updated");
       setNewStatus("");
       setStatusNote("");
       load();
     } catch (err) {
       toast.error(err.message);
+    }
+  };
+
+  // Save courier tracking info independently of status changes.
+  const saveShipment = async () => {
+    setSavingShipment(true);
+    try {
+      await api.put(`/admin/orders/${order._id}/shipment`, buildShipmentPayload());
+      toast.success("Courier tracking updated");
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSavingShipment(false);
     }
   };
 
@@ -340,6 +390,66 @@ const AdminOrderDetail = () => {
               />
               <button className="btn w-full" onClick={updateStatus} disabled={!newStatus}>
                 Update status
+              </button>
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <h3 className="mb-4 text-2xs font-bold uppercase tracking-wider text-ink-400">
+              Courier Tracking
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="label">Courier Partner</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Delhivery, BlueDart, DTDC"
+                  value={shipmentForm.courierName}
+                  onChange={(e) =>
+                    setShipmentForm((prev) => ({ ...prev, courierName: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="label">Tracking Number / AWB</label>
+                <input
+                  className="input"
+                  placeholder="AWB123456789"
+                  value={shipmentForm.trackingNumber}
+                  onChange={(e) =>
+                    setShipmentForm((prev) => ({ ...prev, trackingNumber: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="label">Tracking URL (optional)</label>
+                <input
+                  className="input"
+                  type="url"
+                  placeholder="https://track.courier.com/..."
+                  value={shipmentForm.trackingUrl}
+                  onChange={(e) =>
+                    setShipmentForm((prev) => ({ ...prev, trackingUrl: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="label">Estimated Delivery (optional)</label>
+                <input
+                  className="input"
+                  type="date"
+                  value={shipmentForm.estimatedDelivery}
+                  onChange={(e) =>
+                    setShipmentForm((prev) => ({ ...prev, estimatedDelivery: e.target.value }))
+                  }
+                />
+              </div>
+              <button
+                className="btn btn-outline w-full"
+                onClick={saveShipment}
+                disabled={savingShipment}
+              >
+                {savingShipment ? "Saving..." : "Save tracking details"}
               </button>
             </div>
           </div>

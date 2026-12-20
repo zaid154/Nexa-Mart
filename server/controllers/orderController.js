@@ -153,24 +153,43 @@ export const createOrder = asyncHandler(async (req, res) => {
     discountPrice: discount,
     shippingPrice: shippingFee,
     taxPrice: 0,
-    couponCode: appliedCoupon?.code || couponCode || "",
+    couponCode: appliedCoupon?.code || "",
     totalPrice,
-    idempotencyKey,
+    idempotencyKey: idempotencyKey || undefined,
     trackingHistory: [{ status: initialStatus, note: "Order placed" }],
   });
 
-  // Atomically adjust product stock
-  await adjustStock(order, "reduce");
-
+  // Atomically reserve product stock (rolls back already-decremented items on failure).
   try {
-    await order.save();
+    await adjustStock(order, "reduce");
   } catch (err) {
-    await adjustStock(order, "restore");
+    res.status(err.statusCode || 400);
     throw err;
   }
 
-  if (appliedCoupon) {
-    await recordCouponUse(appliedCoupon, req.user._id);
+  let couponRecorded = false;
+  try {
+    if (appliedCoupon) {
+      await recordCouponUse(appliedCoupon, req.user._id);
+      couponRecorded = true;
+    }
+    await order.save();
+  } catch (err) {
+    await adjustStock(order, "restore");
+    if (couponRecorded && appliedCoupon) {
+      await releaseCouponUse(appliedCoupon.code, req.user._id);
+    }
+    // Handle concurrent duplicate submit sharing the same idempotencyKey
+    if (err?.code === 11000 && idempotencyKey) {
+      const existing = await Order.findOne({ user: req.user._id, idempotencyKey });
+      if (existing) {
+        return res.status(200).json({ order: orderToView(req, existing) });
+      }
+    }
+    if (!err.statusCode && /coupon/i.test(err.message || "")) {
+      res.status(400);
+    }
+    throw err;
   }
 
   // Clear user cart upon successful order creation

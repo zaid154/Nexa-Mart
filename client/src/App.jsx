@@ -5,7 +5,6 @@ import Footer from "./Component/footer.jsx";
 import PageShell from "./Component/pageShell.jsx";
 import Loader from "./Component/loader.jsx";
 import { ProtectedRoute, AdminRoute } from "./Component/protectedRoute.jsx";
-import BackendWakingBanner from "./Component/backendWakingBanner.jsx";
 import MobileBottomNav from "./Component/mobileBottomNav.jsx";
 
 // Lazy-loaded pages
@@ -51,7 +50,6 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f1f3f6]">
-      <BackendWakingBanner />
       {!isAdminPage && <Navbar />}
       {!isAdminPage && <MobileBottomNav />}
 

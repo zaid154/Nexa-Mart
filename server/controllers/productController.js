@@ -267,7 +267,8 @@ export const deleteProduct = asyncHandler(async (req, res) => {
   }
 
   product.isDeleted = true;
-  product.status = "archived";
+  product.status = "draft";
+  product.isActive = false;
   await product.save();
 
   logActivity(req, "product_deleted", { productId: product._id });

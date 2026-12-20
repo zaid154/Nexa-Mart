@@ -16,15 +16,15 @@ export const validate = (schema) => (req, res, next) => {
     return next(new Error(message));
   }
 
-  // Attach sanitized data back to request
+  // Attach sanitized data back to request while preserving unvalidated sibling params
   if (result.data.body) {
     req.body = result.data.body;
   }
   if (result.data.query) {
-    req.query = result.data.query;
+    req.query = { ...req.query, ...result.data.query };
   }
   if (result.data.params) {
-    req.params = result.data.params;
+    req.params = { ...req.params, ...result.data.params };
   }
 
   next();

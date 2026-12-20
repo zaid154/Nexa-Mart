@@ -6,7 +6,7 @@ import {
 import { protect } from "../middleware/authMiddleware.js";
 import { validate } from "../middleware/validateMiddleware.js";
 import {
-  registerSchema, loginSchema, verifyOtpSchema,
+  registerSchema, loginSchema, verifyOtpSchema, resendOtpSchema,
   forgotPasswordSchema, resetPasswordSchema, updateProfileSchema
 } from "../validators/authValidators.js";
 
@@ -15,7 +15,7 @@ const router = express.Router();
 // Public auth endpoints
 router.post("/register", validate(registerSchema), registerUser);
 router.post("/verify-otp", validate(verifyOtpSchema), verifyOtp);
-router.post("/resend-otp", resendOtp);
+router.post("/resend-otp", validate(resendOtpSchema), resendOtp);
 router.post("/login", validate(loginSchema), loginUser);
 router.post("/forgot-password", validate(forgotPasswordSchema), forgotPassword);
 router.post("/reset-password", validate(resetPasswordSchema), resetPassword);

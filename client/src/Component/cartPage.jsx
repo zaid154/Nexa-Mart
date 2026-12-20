@@ -1,15 +1,31 @@
+import { useState } from "react";
 import { IconShield } from "./icons.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/cartContext.jsx";
 import { useAuth } from "../context/authContext.jsx";
 import { useToast } from "../context/toastContext.jsx";
+import { useCommerce } from "../context/settingsContext.jsx";
 import { formatINR } from "../utils/formatUtils.js";
 
 export default function CartPage() {
-  const { cart, loading, updateCartItem, removeFromCart, addToWishlist } = useCart();
+  const {
+    cart,
+    loading,
+    updateCartItem,
+    removeFromCart,
+    addToWishlist,
+    appliedCoupon,
+    applyCoupon,
+    removeCoupon,
+  } = useCart();
   const { user } = useAuth();
+  const commerce = useCommerce();
   const navigate = useNavigate();
   const toast = useToast();
+
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   if (loading) {
     return (
@@ -54,16 +70,36 @@ export default function CartPage() {
     );
   }
 
+  const freeShippingThreshold = commerce.freeShippingThreshold ?? 5000;
+  const standardShippingFee = commerce.shippingFee ?? 99;
   const subtotal = cart.subtotal || 0;
-  const shipping = subtotal >= 5000 || subtotal === 0 ? 0 : 99;
-  const total = subtotal + shipping;
+  const couponDiscount = Math.min(appliedCoupon?.discount || 0, subtotal);
+  const discountedSubtotal = Math.max(0, subtotal - couponDiscount);
+  const shipping = discountedSubtotal >= freeShippingThreshold || subtotal === 0 ? 0 : standardShippingFee;
+  const total = discountedSubtotal + shipping;
 
   const mrpTotal = cart.items.reduce((sum, item) => {
     const prod = item.product || {};
     const mrp = prod.mrp || item.unitPrice || prod.price || 0;
     return sum + mrp * item.quantity;
   }, 0);
-  const totalSavings = mrpTotal > subtotal ? mrpTotal - subtotal : 0;
+  const productDiscount = mrpTotal > subtotal ? mrpTotal - subtotal : 0;
+  const totalSavings = productDiscount + couponDiscount;
+
+  const handleApplyCoupon = async (e) => {
+    e.preventDefault();
+    setCouponError("");
+    setApplyingCoupon(true);
+    try {
+      const res = await applyCoupon(couponInput);
+      setCouponInput("");
+      toast.success(res.message || `Coupon ${res.code} applied`);
+    } catch (err) {
+      setCouponError(err.message || "Invalid coupon code");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
 
   const handleQuantity = async (productId, currentQty, delta) => {
     const next = currentQty + delta;
@@ -188,10 +224,17 @@ export default function CartPage() {
                 <span className="font-semibold">{formatINR(mrpTotal > subtotal ? mrpTotal : subtotal)}</span>
               </div>
 
-              {totalSavings > 0 && (
+              {productDiscount > 0 && (
                 <div className="flex justify-between text-emerald-600">
                   <span>Discount</span>
-                  <span className="font-semibold">- {formatINR(totalSavings)}</span>
+                  <span className="font-semibold">- {formatINR(productDiscount)}</span>
+                </div>
+              )}
+
+              {couponDiscount > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Coupon ({appliedCoupon?.code})</span>
+                  <span className="font-semibold">- {formatINR(couponDiscount)}</span>
                 </div>
               )}
 
@@ -208,15 +251,63 @@ export default function CartPage() {
               </div>
             </div>
 
+            {/* Coupon Box */}
+            <div className="border-t border-slate-100 pt-3">
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-bold text-emerald-800">{appliedCoupon.code}</span>
+                    <span className="ml-1.5 text-emerald-700">
+                      (−{formatINR(couponDiscount)})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeCoupon();
+                      setCouponError("");
+                      toast.info("Coupon removed");
+                    }}
+                    className="shrink-0 font-bold text-red-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleApplyCoupon} className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        setCouponError("");
+                      }}
+                      placeholder="Enter coupon code"
+                      className="min-w-0 flex-1 rounded border border-slate-300 px-2.5 py-2 text-xs uppercase focus:border-blue-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={applyingCoupon || !couponInput.trim()}
+                      className="shrink-0 rounded bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {applyingCoupon ? "..." : "Apply"}
+                    </button>
+                  </div>
+                  {couponError && <p className="text-[11px] font-medium text-red-600">{couponError}</p>}
+                </form>
+              )}
+            </div>
+
             {totalSavings > 0 && (
               <div className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-3 py-2 rounded border border-emerald-100">
                 You will save {formatINR(totalSavings)} on this order
               </div>
             )}
 
-            {subtotal < 5000 && (
+            {discountedSubtotal < freeShippingThreshold && (
               <p className="text-2xs text-slate-500 bg-slate-50 p-2.5 rounded border border-slate-100">
-                Add items worth <strong>{formatINR(5000 - subtotal)}</strong> more to get <strong>FREE Delivery</strong>.
+                Add items worth <strong>{formatINR(freeShippingThreshold - discountedSubtotal)}</strong> more to get <strong>FREE Delivery</strong>.
               </p>
             )}
 

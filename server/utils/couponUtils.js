@@ -69,35 +69,41 @@ export const validateCoupon = async ({ code, itemsPrice, userId }) => {
   return { coupon, discount };
 };
 
-// Record that a user successfully used a coupon (called when an order is placed).
+// Atomic conditional increment so concurrent orders cannot exceed coupon limits.
 export const recordCouponUse = async (coupon, userId) => {
-  coupon.usedCount += 1;
-  const entry = coupon.usedBy.find((u) => u.user.toString() === userId.toString());
-  if (entry) {
-    entry.count += 1;
-  } else {
-    coupon.usedBy.push({ user: userId, count: 1 });
+  if (coupon.perUserLimit != null && coupon.perUserLimit < 1) {
+    fail("You have already used this coupon");
   }
-  await coupon.save();
+
+  const withinGlobal = coupon.usageLimit != null ? { $expr: { $lt: ["$usedCount", "$usageLimit"] } } : {};
+  const userCap = coupon.perUserLimit != null ? { count: { $lt: coupon.perUserLimit } } : {};
+
+  const updated =
+    (await Coupon.findOneAndUpdate(
+      { _id: coupon._id, isActive: true, ...withinGlobal, usedBy: { $elemMatch: { user: userId, ...userCap } } },
+      { $inc: { usedCount: 1, "usedBy.$[u].count": 1 } },
+      { new: true, arrayFilters: [{ "u.user": userId }] }
+    )) ||
+    (await Coupon.findOneAndUpdate(
+      { _id: coupon._id, isActive: true, ...withinGlobal, "usedBy.user": { $ne: userId } },
+      { $inc: { usedCount: 1 }, $push: { usedBy: { user: userId, count: 1 } } },
+      { new: true }
+    ));
+
+  if (!updated) fail("Coupon usage limit reached");
+  return updated;
 };
 
-// Give a coupon use back (called when an order that used a coupon is cancelled),
-// so the customer is not unfairly charged a usage.
 export const releaseCouponUse = async (code, userId) => {
   const normalized = normalizeCode(code);
-  if (!normalized) {
-    return;
+  if (!normalized) return;
+
+  const updated = await Coupon.findOneAndUpdate(
+    { code: normalized, usedCount: { $gt: 0 }, usedBy: { $elemMatch: { user: userId, count: { $gt: 0 } } } },
+    { $inc: { usedCount: -1, "usedBy.$[u].count": -1 } },
+    { new: true, arrayFilters: [{ "u.user": userId }] }
+  );
+  if (!updated) {
+    await Coupon.updateOne({ code: normalized, usedCount: { $gt: 0 }, "usedBy.user": { $ne: userId } }, { $inc: { usedCount: -1 } });
   }
-  const coupon = await Coupon.findOne({ code: normalized });
-  if (!coupon) {
-    return;
-  }
-  if (coupon.usedCount > 0) {
-    coupon.usedCount -= 1;
-  }
-  const entry = coupon.usedBy.find((u) => u.user.toString() === userId.toString());
-  if (entry && entry.count > 0) {
-    entry.count -= 1;
-  }
-  await coupon.save();
 };

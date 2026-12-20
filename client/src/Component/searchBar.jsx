@@ -1,177 +1,172 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../api/apiClient.js";
 import { IconSearch } from "./icons.jsx";
 import { useSettings } from "../context/settingsContext.jsx";
+import { formatINR } from "../utils/formatUtils.js";
+import { onProductImageError, PRODUCT_IMAGE_PLACEHOLDER } from "../utils/productImageUtils.js";
 
-// The key we use to save recent searches in the browser.
-const recentKey = "nexamart_recent_searches";
-
-// Read the recent searches saved in the browser.
+const RECENT_KEY = "nexamart_recent_searches";
 const getRecent = () => {
-  try {
-    const saved = localStorage.getItem(recentKey) || "[]";
-    return JSON.parse(saved);
-  } catch {
-    return [];
-  }
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
 };
-
-// Save a search term to the top of the recent list (keep only 5).
 const saveRecent = (term) => {
-  const recent = getRecent().filter((item) => item !== term);
-  recent.unshift(term);
-  localStorage.setItem(recentKey, JSON.stringify(recent.slice(0, 5)));
+  const next = [term, ...getRecent().filter((v) => v !== term)].slice(0, 5);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 };
 
-const SearchBar = ({ categories = [], className = "", onNavigate }) => {
+export default function SearchBar({ categories = [], className = "", onNavigate }) {
   const navigate = useNavigate();
   const { settings } = useSettings();
-  // Suggestions and the placeholder are admin-configurable.
-  const popularSearches = settings.search.popularSearches || [];
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState(getRecent);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [active, setActive] = useState(-1);
   const wrapRef = useRef(null);
 
-  // Close the dropdown when the user clicks outside of it.
+  const q = term.trim();
+  const live = q.length >= 2;
+
   useEffect(() => {
-    const handleClick = (event) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
-        setOpen(false);
-      }
+    const onOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
     };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
   }, []);
 
-  // Build the list of suggestions: recent, then popular, then a few categories.
-  const recentItems = recent.map((item) => ({ type: "recent", label: item }));
-  const popularItems = popularSearches
-    .filter((item) => !recent.includes(item))
-    .map((item) => ({ type: "popular", label: item }));
-  const categoryItems = categories
-    .slice(0, 4)
-    .map((item) => ({ type: "category", label: item }));
-  const suggestions = [...recentItems, ...popularItems, ...categoryItems].slice(0, 8);
+  useEffect(() => {
+    if (!live) { setResults([]); setLoading(false); return; }
+    const ctrl = new AbortController();
+    setLoading(true);
+    const id = setTimeout(() => {
+      api
+        .get("/products", { params: { keyword: q, limit: 5 }, signal: ctrl.signal })
+        .then((res) => setResults(res.data?.products || []))
+        .catch((err) => { if (err?.code !== "ERR_CANCELED") setResults([]); })
+        .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+    }, 250);
+    return () => { clearTimeout(id); ctrl.abort(); };
+  }, [q, live]);
 
-  // Go to the products page for the given search value.
-  const go = (value, isCategory = false) => {
-    if (!value) {
-      return;
-    }
-    if (!isCategory) {
-      saveRecent(value);
-    }
-    setRecent(getRecent());
+  const suggestions = [
+    ...recent.map((label) => ({ type: "recent", label })),
+    ...(settings.search.popularSearches || []).filter((s) => !recent.includes(s)).map((label) => ({ type: "popular", label })),
+    ...categories.slice(0, 4).map((label) => ({ type: "category", label })),
+  ].slice(0, 8);
+
+  const list = live ? results.map((product) => ({ type: "product", product })) : suggestions;
+
+  const closeAndReset = () => {
     setOpen(false);
     setTerm("");
-    if (onNavigate) {
-      onNavigate();
-    }
-    if (isCategory) {
-      navigate(`/products?category=${encodeURIComponent(value)}`);
-    } else {
-      navigate(`/products?keyword=${encodeURIComponent(value)}`);
+    setActive(-1);
+    onNavigate?.();
+  };
+
+  const go = (value, isCategory = false) => {
+    if (!value) return;
+    if (!isCategory) { saveRecent(value); setRecent(getRecent()); }
+    closeAndReset();
+    navigate(`/products?${isCategory ? "category" : "keyword"}=${encodeURIComponent(value)}`);
+  };
+
+  const goProduct = (product) => {
+    if (q) { saveRecent(q); setRecent(getRecent()); }
+    closeAndReset();
+    navigate(`/products/${product._id}`);
+  };
+
+  const onKeyDown = (e) => {
+    if (!open) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, list.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, -1)); }
+    else if (e.key === "Escape") setOpen(false);
+    else if (e.key === "Enter" && active >= 0 && list[active]) {
+      e.preventDefault();
+      const item = list[active];
+      item.type === "product" ? goProduct(item.product) : go(item.label, item.type === "category");
     }
   };
 
-  // When the user presses the search button or hits Enter in the box.
-  const onSubmit = (event) => {
-    event.preventDefault();
-    go(term.trim());
-  };
-
-  // Handle the arrow keys, Enter and Escape inside the search box.
-  const onKeyDown = (event) => {
-    if (!open) {
-      return;
-    }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveIndex((index) => Math.min(index + 1, suggestions.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveIndex((index) => Math.max(index - 1, 0));
-    } else if (event.key === "Enter" && activeIndex >= 0) {
-      event.preventDefault();
-      const selected = suggestions[activeIndex];
-      go(selected.label, selected.type === "category");
-    } else if (event.key === "Escape") {
-      setOpen(false);
-    }
-  };
+  const show = open && (live || suggestions.length > 0);
 
   return (
     <div className={`relative ${className}`.trim()} ref={wrapRef}>
-      <form className="relative flex items-center" onSubmit={onSubmit} role="search">
-        <span className="pointer-events-none absolute left-3.5 text-ink-400" aria-hidden="true">
-          <IconSearch size={17} />
-        </span>
+      <form className="relative flex items-center" onSubmit={(e) => { e.preventDefault(); go(q); }} role="search">
+        <span className="pointer-events-none absolute left-3 text-slate-400"><IconSearch size={16} /></span>
         <input
-          className="h-10 sm:h-11 w-full rounded-sm border-0 bg-white pl-9 sm:pl-10 pr-11 sm:pr-24 text-xs sm:text-sm text-ink-900 placeholder:text-ink-400 shadow-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-copper-400"
+          className="h-10 w-full rounded border border-slate-200 bg-white pl-9 pr-20 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           type="search"
           placeholder={settings.search.placeholder}
           value={term}
-          onChange={(event) => {
-            setTerm(event.target.value);
-            setActiveIndex(-1);
-          }}
+          onChange={(e) => { setTerm(e.target.value); setActive(-1); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           aria-label="Search products"
-          aria-expanded={open}
-          aria-autocomplete="list"
+          aria-expanded={show}
         />
-        <button
-          type="submit"
-          className="absolute right-1 sm:right-1.5 rounded-sm bg-accent-500 px-2.5 sm:px-4 py-1 sm:py-1.5 text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-accent-600 flex items-center justify-center gap-1"
-          aria-label="Submit search"
-        >
-          <span className="hidden sm:inline">Search</span>
-          <IconSearch size={14} className="sm:hidden" />
+        <button type="submit" className="absolute right-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800">
+          Search
         </button>
       </form>
 
-      {open && suggestions.length > 0 && (
-        <ul
-          className="absolute inset-x-0 top-full z-30 mt-1 animate-scale-in rounded-sm border border-ink-100 bg-white p-1.5 shadow-deep"
-          role="listbox"
-        >
-          {recent.length > 0 && (
-            <li
-              className="px-3 pb-1 pt-1.5 text-2xs font-bold uppercase tracking-wider text-ink-400"
-              role="presentation"
-            >
-              Recent
-            </li>
+      {show && (
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 rounded border border-slate-200 bg-white p-1" role="listbox">
+          {live ? (
+            <>
+              {loading ? (
+                <li className="px-3 py-2.5 text-xs text-slate-500">Searching...</li>
+              ) : results.length === 0 ? (
+                <li className="px-3 py-2.5 text-xs text-slate-500">No matches for "{q}"</li>
+              ) : (
+                results.map((p, i) => (
+                  <li key={p._id} role="option" aria-selected={i === active}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center gap-3 rounded px-2.5 py-2 text-left hover:bg-slate-50 ${i === active ? "bg-slate-50" : ""}`}
+                      onMouseDown={(e) => { e.preventDefault(); goProduct(p); }}
+                    >
+                      <img src={p.images?.[0] || PRODUCT_IMAGE_PLACEHOLDER} alt={p.name} onError={onProductImageError} className="h-8 w-8 rounded border border-slate-100 object-contain" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-slate-900">{p.name}</p>
+                        {p.brand && <p className="truncate text-[11px] text-slate-500">{p.brand}</p>}
+                      </div>
+                      <span className="text-xs font-semibold text-slate-900">{formatINR(p.price)}</span>
+                    </button>
+                  </li>
+                ))
+              )}
+              <li className="mt-1 border-t border-slate-100 pt-1">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  onMouseDown={(e) => { e.preventDefault(); go(q); }}
+                >
+                  <IconSearch size={13} />
+                  <span className="truncate">View all results for "{q}"</span>
+                </button>
+              </li>
+            </>
+          ) : (
+            suggestions.map((s, i) => (
+              <li key={`${s.type}-${s.label}`} role="option" aria-selected={i === active}>
+                <button
+                  type="button"
+                  className={`flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 ${i === active ? "bg-slate-50" : ""}`}
+                  onMouseDown={(e) => { e.preventDefault(); go(s.label, s.type === "category"); }}
+                >
+                  <IconSearch size={13} className="text-slate-400" />
+                  <span className="truncate">{s.label}</span>
+                  {s.type !== "recent" && <span className="ml-auto text-[10px] uppercase text-slate-400">{s.type}</span>}
+                </button>
+              </li>
+            ))
           )}
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={`${suggestion.type}-${suggestion.label}`}
-              role="option"
-              aria-selected={index === activeIndex}
-            >
-              <button
-                type="button"
-                className={`flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 ${
-                  index === activeIndex ? "bg-ink-50 text-ink-900" : ""
-                }`}
-                onMouseDown={() => go(suggestion.label, suggestion.type === "category")}
-              >
-                <span className="text-ink-400">
-                  <IconSearch size={14} />
-                </span>
-                <span className="truncate">{suggestion.label}</span>
-                {suggestion.type === "category" && <span className="badge ml-auto">Category</span>}
-                {suggestion.type === "popular" && <span className="badge ml-auto">Popular</span>}
-              </button>
-            </li>
-          ))}
         </ul>
       )}
     </div>
   );
-};
-
-export default SearchBar;
+}

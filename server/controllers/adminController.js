@@ -11,6 +11,7 @@ import {
   adjustStock,
   buildReturnImageUrls,
   canTransition,
+  isValidTrackingUrl,
   ORDER_STATUSES,
   REFUND_STATUSES,
 } from "../services/orderService.js";
@@ -294,38 +295,59 @@ export const getOrderByIdAdmin = asyncHandler(async (req, res) => {
   res.json({ order: orderToView(req, order) });
 });
 
-// PUT /api/admin/orders/:id/status  - move an order to a new status.
+const applyShipment = (order, input) => {
+  if (!input || typeof input !== "object") return false;
+  const s = order.shipment?.toObject ? order.shipment.toObject() : { ...(order.shipment || {}) };
+  let changed = false;
+
+  if (input.courierName !== undefined) { s.courierName = String(input.courierName).trim(); changed = true; }
+  if (input.trackingNumber !== undefined) { s.trackingNumber = String(input.trackingNumber).trim(); changed = true; }
+  if (input.trackingUrl !== undefined) {
+    const url = String(input.trackingUrl).trim();
+    if (url && !isValidTrackingUrl(url)) throw Object.assign(new Error("Tracking URL must start with http:// or https://"), { statusCode: 400 });
+    s.trackingUrl = url;
+    changed = true;
+  }
+  if (input.estimatedDelivery !== undefined) {
+    const eta = input.estimatedDelivery ? new Date(input.estimatedDelivery) : undefined;
+    if (eta && Number.isNaN(eta.getTime())) throw Object.assign(new Error("Invalid estimated delivery date"), { statusCode: 400 });
+    s.estimatedDelivery = eta;
+    changed = true;
+  }
+
+  if (changed) order.shipment = s;
+  return changed;
+};
+
 export const updateOrderStatus = asyncHandler(async (req, res) => {
-  const { status, note } = req.body;
-
-  // The status must be a real status value.
-  if (!ORDER_STATUSES.includes(status)) {
-    res.status(400);
-    throw new Error("Invalid order status");
-  }
-
-  // Admins can only set forward statuses (or "returned"); others happen automatically.
-  if (!ADMIN_FORWARD_STATUSES.includes(status) && status !== "returned") {
-    res.status(400);
-    throw new Error("Status cannot be set directly");
-  }
+  const { status, note, shipment } = req.body;
+  if (!ORDER_STATUSES.includes(status)) { res.status(400); throw new Error("Invalid order status"); }
+  if (!ADMIN_FORWARD_STATUSES.includes(status) && status !== "returned") { res.status(400); throw new Error("Status cannot be set directly"); }
 
   const order = await Order.findById(req.params.id);
-  if (!order) {
-    res.status(404);
-    throw new Error("Order not found");
+  if (!order) { res.status(404); throw new Error("Order not found"); }
+  if (!canTransition(order.status, status)) { res.status(400); throw new Error(`Cannot change status from ${order.status} to ${status}`); }
+
+  try {
+    applyShipment(order, shipment);
+  } catch (err) {
+    res.status(err.statusCode || 400);
+    throw err;
   }
 
-  // Make sure the change follows the allowed flow.
-  if (!canTransition(order.status, status)) {
-    res.status(400);
-    throw new Error(`Cannot change status from ${order.status} to ${status}`);
+  if (status === "shipped" && !order.shipment?.shippedAt) {
+    order.shipment = { ...(order.shipment?.toObject ? order.shipment.toObject() : order.shipment || {}), shippedAt: new Date() };
   }
+
+  const historyNote =
+    note ||
+    (status === "shipped" && order.shipment?.courierName
+      ? `Shipped via ${order.shipment.courierName}${order.shipment.trackingNumber ? ` (AWB: ${order.shipment.trackingNumber})` : ""}`
+      : `Status updated to ${status}`);
 
   order.status = status;
-  order.trackingHistory.push({ status, note: note || `Status updated to ${status}` });
+  order.trackingHistory.push({ status, note: historyNote });
 
-  // When delivered, record the date. COD orders also become paid on delivery.
   if (status === "delivered") {
     order.deliveredAt = new Date();
     if (order.paymentMethod === "cod" && !order.isPaid) {
@@ -334,20 +356,34 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     }
   }
 
-  // When returned, restore the stock and start a refund if it was paid.
   if (status === "returned") {
     await adjustStock(order, "restore");
     if (order.isPaid && order.refund.status === "none") {
-      order.refund = {
-        ...order.refund,
-        status: "pending",
-        amount: order.totalPrice,
-        reason: "Product returned",
-      };
+      order.refund = { ...order.refund, status: "pending", amount: order.totalPrice, reason: "Product returned" };
     }
   }
 
   await order.save();
+  res.json({ order: orderToView(req, order) });
+});
+
+export const updateOrderShipment = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) { res.status(404); throw new Error("Order not found"); }
+
+  let changed;
+  try {
+    changed = applyShipment(order, req.body);
+  } catch (err) {
+    res.status(err.statusCode || 400);
+    throw err;
+  }
+
+  if (changed) {
+    const info = [order.shipment?.courierName, order.shipment?.trackingNumber && `AWB: ${order.shipment.trackingNumber}`].filter(Boolean).join(" · ");
+    order.trackingHistory.push({ status: order.status, note: info ? `Tracking updated (${info})` : "Shipment details updated" });
+    await order.save();
+  }
   res.json({ order: orderToView(req, order) });
 });
 

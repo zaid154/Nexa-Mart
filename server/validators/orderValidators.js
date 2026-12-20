@@ -37,6 +37,16 @@ export const addressSchema = z.object({
   isDefault: z.boolean().optional(),
 });
 
+export const objectIdSchema = z
+  .string()
+  .regex(/^[a-f\d]{24}$/i, "Invalid ID format");
+
+export const orderIdParamSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+});
+
 // Rules for POST /api/orders.
 export const createOrderSchema = z.object({
   body: z.object({

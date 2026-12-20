@@ -62,29 +62,57 @@ export const calculateOrderTotals = ({ itemsPrice, shippingPrice = 0, taxRate = 
   };
 };
 
-// Adjust product stock: direction is "reduce" or "restore"
+export const isValidTrackingUrl = (url) => {
+  if (!url) return true;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
+const syncStockStatus = (product, opts) => {
+  if (product.countInStock <= 0 && product.status === "active") {
+    return Product.updateOne({ _id: product._id, countInStock: { $lte: 0 }, status: "active" }, { $set: { status: "out_of_stock", isActive: false } }, opts);
+  }
+  if (product.countInStock > 0 && product.status === "out_of_stock") {
+    return Product.updateOne({ _id: product._id, countInStock: { $gt: 0 }, status: "out_of_stock" }, { $set: { status: "active", isActive: true } }, opts);
+  }
+  return null;
+};
+
+// Uses conditional $gte decrement per item and compensates prior items on failure.
 export const adjustStock = async (order, direction, session = null) => {
   const isReduce = direction === "reduce";
   if (isReduce ? order.stockReduced : !order.stockReduced) return;
 
-  const multiplier = isReduce ? -1 : 1;
-  const opts = session ? { session } : {};
+  const opts = session ? { new: true, session } : { new: true };
+  const writeOpts = session ? { session } : {};
+  const done = [];
 
-  for (const item of order.items) {
-    const product = await Product.findById(item.product).session(session || null);
+  try {
+    for (const item of order.items) {
+      const qty = Number(item.quantity);
+      const filter = isReduce
+        ? { _id: item.product, isDeleted: { $ne: true }, countInStock: { $gte: qty } }
+        : { _id: item.product };
+      const updated = await Product.findOneAndUpdate(filter, { $inc: { countInStock: isReduce ? -qty : qty } }, opts);
 
-    if (isReduce) {
-      const stock = product ? product.countInStock : 0;
-      if (!product || stock < item.quantity) {
-        throw new Error(`Insufficient stock for ${item.name}`);
+      if (isReduce && !updated) {
+        const err = new Error(`Insufficient stock for "${item.name}"`);
+        err.statusCode = 400;
+        throw err;
       }
+      if (isReduce) done.push({ product: item.product, qty });
+      if (updated) await syncStockStatus(updated, writeOpts);
     }
-
-    await Product.findByIdAndUpdate(
-      item.product,
-      { $inc: { countInStock: multiplier * item.quantity } },
-      opts
-    );
+  } catch (err) {
+    for (const prev of done) {
+      const restored = await Product.findOneAndUpdate({ _id: prev.product }, { $inc: { countInStock: prev.qty } }, opts);
+      if (restored) await syncStockStatus(restored, writeOpts);
+    }
+    throw err;
   }
 
   order.stockReduced = isReduce;

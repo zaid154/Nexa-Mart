@@ -71,6 +71,7 @@ export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [newArrivals, setNewArrivals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
 
   // Auto-advance hero slides every 5 seconds
@@ -81,27 +82,32 @@ export default function HomePage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch top rated electronics and newest additions for storefront
-  useEffect(() => {
-    let isMounted = true;
+  const fetchProducts = (isCancelled = () => false) => {
     setLoading(true);
+    setLoadError(false);
 
     Promise.all([
       api.get("/products", { params: { limit: 8, sort: "rating" } }),
       api.get("/products", { params: { limit: 4, sort: "newest" } }),
     ])
       .then(([featRes, newRes]) => {
-        if (!isMounted) return;
+        if (isCancelled()) return;
         setFeaturedProducts(featRes.data?.products || []);
         setNewArrivals(newRes.data?.products || []);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!isCancelled()) setLoadError(true);
+      })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (!isCancelled()) setLoading(false);
       });
+  };
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProducts(() => cancelled);
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
   }, []);
 
@@ -249,6 +255,17 @@ export default function HomePage() {
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="h-64 bg-slate-50 rounded-lg animate-pulse border border-slate-100" />
             ))}
+          </div>
+        ) : loadError ? (
+          <div className="rounded border border-slate-200 bg-slate-50 py-10 text-center text-xs text-slate-600">
+            <p>Unable to load products right now.</p>
+            <button
+              type="button"
+              onClick={() => fetchProducts()}
+              className="mt-3 rounded border border-slate-300 bg-white px-4 py-1.5 font-medium text-slate-800 hover:bg-slate-100"
+            >
+              Try again
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

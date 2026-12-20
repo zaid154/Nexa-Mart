@@ -131,6 +131,15 @@ const orderSchema = new mongoose.Schema(
 
     adminNotes: [adminNoteSchema],
 
+    // Admin-managed courier shipment tracking details
+    shipment: {
+      courierName: { type: String, trim: true, default: "" },
+      trackingNumber: { type: String, trim: true, default: "" },
+      trackingUrl: { type: String, trim: true, default: "" },
+      estimatedDelivery: Date,
+      shippedAt: Date,
+    },
+
     // Client idempotency key to prevent duplicate orders on retry
     idempotencyKey: { type: String },
   },

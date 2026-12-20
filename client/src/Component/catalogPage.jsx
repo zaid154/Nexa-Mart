@@ -26,18 +26,42 @@ export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeCategory = searchParams.get("category") || "All";
-  const activeSearch = searchParams.get("search") || "";
+  const activeBrand = searchParams.get("brand") || "All";
+  const activeSearch = searchParams.get("keyword") || searchParams.get("search") || "";
   const activeSort = searchParams.get("sort") || "recommended";
   const activePage = Number(searchParams.get("page")) || 1;
+  const activeFeatured = searchParams.get("featured") || "";
 
   const [products, setProducts] = useState([]);
+  const [brands, setBrands] = useState([]);
+  const [categories, setCategories] = useState(CATEGORIES);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selectedPriceRange, setSelectedPriceRange] = useState(0);
   const [minRating, setMinRating] = useState(0);
 
-  // Fetch products matching category, search, sort, and pagination filters
+  // Load distinct categories and brands from the backend for dynamic filter options
+  useEffect(() => {
+    let isMounted = true;
+    api
+      .get("/products/filters")
+      .then((res) => {
+        if (!isMounted) return;
+        const apiCats = res.data?.categories || [];
+        const apiBrands = res.data?.brands || [];
+        if (apiCats.length > 0) {
+          setCategories(["All", ...apiCats.sort()]);
+        }
+        setBrands(["All", ...apiBrands.sort()]);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Fetch products matching category, brand, search, featured, sort, and pagination filters
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
@@ -48,7 +72,9 @@ export default function CatalogPage() {
       sort: activeSort,
     };
     if (activeCategory && activeCategory !== "All") params.category = activeCategory;
-    if (activeSearch) params.search = activeSearch;
+    if (activeBrand && activeBrand !== "All") params.brand = activeBrand;
+    if (activeSearch) params.keyword = activeSearch;
+    if (activeFeatured === "true") params.featured = "true";
 
     const priceFilter = PRICE_RANGES[selectedPriceRange];
     if (priceFilter && priceFilter.min > 0) params.minPrice = priceFilter.min;
@@ -74,17 +100,29 @@ export default function CatalogPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeCategory, activeSearch, activeSort, activePage, selectedPriceRange, minRating]);
+  }, [activeCategory, activeBrand, activeSearch, activeFeatured, activeSort, activePage, selectedPriceRange, minRating]);
 
   const updateParam = (key, val) => {
     const next = new URLSearchParams(searchParams);
-    if (val && val !== "All") {
+    if (key === "search" || key === "keyword") {
+      next.delete("search");
+      next.delete("keyword");
+      if (val) next.set("keyword", val);
+    } else if (val && val !== "All") {
       next.set(key, val);
     } else {
       next.delete(key);
     }
     next.set("page", "1");
     setSearchParams(next);
+  };
+
+  const resetToPageOne = () => {
+    if (activePage !== 1) {
+      const next = new URLSearchParams(searchParams);
+      next.set("page", "1");
+      setSearchParams(next);
+    }
   };
 
   const handleResetFilters = () => {
@@ -103,7 +141,7 @@ export default function CatalogPage() {
           </span>
           <button
             type="button"
-            onClick={() => updateParam("search", "")}
+            onClick={() => updateParam("keyword", "")}
             className="text-xs text-blue-600 hover:text-blue-800 font-bold underline"
           >
             Clear Search
@@ -129,7 +167,7 @@ export default function CatalogPage() {
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Category</h3>
             <div className="flex flex-col gap-1.5">
-              {CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -144,6 +182,25 @@ export default function CatalogPage() {
             </div>
           </div>
 
+          {/* Brands */}
+          {brands.length > 1 && (
+            <div className="pt-3 border-t border-slate-100">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Brand</h3>
+              <select
+                value={activeBrand}
+                onChange={(e) => updateParam("brand", e.target.value)}
+                aria-label="Filter by brand"
+                className="w-full text-xs border border-slate-300 rounded-md px-2.5 py-2 bg-white font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              >
+                {brands.map((brand) => (
+                  <option key={brand} value={brand}>
+                    {brand === "All" ? "All Brands" : brand}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Price Ranges */}
           <div className="pt-3 border-t border-slate-100">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Price Range</h3>
@@ -154,7 +211,10 @@ export default function CatalogPage() {
                     type="radio"
                     name="priceRange"
                     checked={selectedPriceRange === idx}
-                    onChange={() => setSelectedPriceRange(idx)}
+                    onChange={() => {
+                      setSelectedPriceRange(idx);
+                      resetToPageOne();
+                    }}
                     className="accent-blue-600"
                   />
                   <span>{range.label}</span>
@@ -173,7 +233,10 @@ export default function CatalogPage() {
                     type="radio"
                     name="minRating"
                     checked={minRating === stars}
-                    onChange={() => setMinRating(minRating === stars ? 0 : stars)}
+                    onChange={() => {
+                      setMinRating(minRating === stars ? 0 : stars);
+                      resetToPageOne();
+                    }}
                     className="accent-blue-600"
                   />
                   <span>{stars}★ & above</span>
