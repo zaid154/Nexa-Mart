@@ -2,7 +2,8 @@ import asyncHandler from "express-async-handler";
 import crypto from "crypto";
 import Order from "../models/order.js";
 import User from "../models/user.js";
-import { getRazorpay, getRazorpayKeys } from "../config/razorpay.js";
+import WebhookEvent from "../models/webhookEvent.js";
+import { getRazorpay, getRazorpayKeys, getRazorpayWebhookSecret } from "../config/razorpay.js";
 import { adjustStock } from "../services/order.js";
 
 export const safeEqualHex = (expected, received) => {
@@ -12,7 +13,7 @@ export const safeEqualHex = (expected, received) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-// Atomic isPaid claim so repeated /verify calls fulfil once.
+// Atomic isPaid claim so simultaneous /verify and /webhook calls fulfil once.
 export const fulfilPaidOrder = async (order, details) => {
   const nextStatus = order.status === "pending" ? "confirmed" : order.status;
   const set = { isPaid: true, paidAt: new Date(), status: nextStatus, "paymentResult.status": "paid" };
@@ -91,4 +92,64 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     razorpaySignature,
   });
   res.json({ message: "Payment verified", order: updatedOrder });
+});
+
+export const razorpayWebhook = asyncHandler(async (req, res) => {
+  const signature = req.headers["x-razorpay-signature"];
+  const secret = await getRazorpayWebhookSecret();
+  if (!secret) { res.status(500); throw new Error("Webhook secret is not configured"); }
+  if (!req.rawBody || !signature) { res.status(400); throw new Error("Missing webhook body or signature"); }
+
+  const expected = crypto.createHmac("sha256", secret).update(req.rawBody).digest("hex");
+  if (!safeEqualHex(expected, signature)) { res.status(400); throw new Error("Invalid webhook signature"); }
+
+  const event = req.body?.event || "";
+  const payload = req.body?.payload || {};
+  const eventId = req.headers["x-razorpay-event-id"];
+  let recorded = null;
+
+  if (typeof eventId === "string" && eventId.trim()) {
+    try {
+      recorded = await WebhookEvent.create({ eventId: eventId.trim(), event });
+    } catch (err) {
+      if (err?.code === 11000) return res.json({ received: true, duplicate: true });
+      throw err;
+    }
+  }
+
+  try {
+    if (event === "payment.captured" || event === "order.paid") {
+      const payment = payload.payment?.entity;
+      const rzpOrderId = payment?.order_id || payload.order?.entity?.id;
+      const appOrderId = payment?.notes?.appOrderId;
+      const order =
+        (appOrderId ? await Order.findById(appOrderId).catch(() => null) : null) ||
+        (rzpOrderId ? await Order.findOne({ "paymentResult.razorpayOrderId": rzpOrderId }) : null);
+      if (order) {
+        if (recorded) await WebhookEvent.updateOne({ _id: recorded._id }, { $set: { orderId: order._id } });
+        await fulfilPaidOrder(order, { razorpayOrderId: rzpOrderId, razorpayPaymentId: payment?.id });
+      }
+    }
+
+    if (event === "refund.processed" || event === "refund.failed") {
+      const refund = payload.refund?.entity;
+      if (refund?.id) {
+        const nextStatus = event === "refund.processed" ? "completed" : "failed";
+        const order = await Order.findOne({ "refund.transactionId": refund.id }).select("_id status");
+        if (order) {
+          if (recorded) await WebhookEvent.updateOne({ _id: recorded._id }, { $set: { orderId: order._id } });
+          const set = { "refund.status": nextStatus, ...(nextStatus === "completed" && { "refund.completedAt": new Date() }) };
+          await Order.findOneAndUpdate(
+            { _id: order._id, "refund.transactionId": refund.id, "refund.status": { $ne: nextStatus } },
+            { $set: set, $push: { trackingHistory: { status: order.status, note: `Refund ${nextStatus} (Razorpay webhook)` } } }
+          );
+        }
+      }
+    }
+  } catch (err) {
+    if (recorded) await WebhookEvent.deleteOne({ _id: recorded._id }).catch(() => {});
+    throw err;
+  }
+
+  res.json({ received: true });
 });

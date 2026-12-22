@@ -171,7 +171,14 @@ export default function Settings() {
                 <label className="label">Razorpay Key Secret</label>
                 <input className="input" type="password" name="razorpay-key-secret" autoComplete="new-password" value={settings.api.razorpayKeySecret || ""} placeholder="********" onChange={(e) => update("api", "razorpayKeySecret", e.target.value)} />
               </div>
+              <div>
+                <label className="label">Razorpay Webhook Secret</label>
+                <input className="input" type="password" name="razorpay-webhook-secret" autoComplete="new-password" value={settings.api.razorpayWebhookSecret || ""} placeholder="********" onChange={(e) => update("api", "razorpayWebhookSecret", e.target.value)} />
+              </div>
             </div>
+            <p className="mt-3 text-xs text-ink-500">
+              Webhook URL: <code className="rounded bg-ink-100 px-1 py-0.5">/api/payment/webhook</code> (events: payment.captured, order.paid, refund.processed, refund.failed).
+            </p>
           </>
         )}
 

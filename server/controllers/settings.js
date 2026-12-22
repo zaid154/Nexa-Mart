@@ -20,6 +20,7 @@ const mask = (settings) => {
   const obj = settings?.toObject ? settings.toObject() : { ...settings };
   if (obj.smtp?.pass) obj.smtp.pass = "********";
   if (obj.api?.razorpayKeySecret) obj.api.razorpayKeySecret = "********";
+  if (obj.api?.razorpayWebhookSecret) obj.api.razorpayWebhookSecret = "********";
   return obj;
 };
 
@@ -72,6 +73,7 @@ export const updateSettings = asyncHandler(async (req, res) => {
       s.api.razorpayKeyId = keyId;
     }
     if (api.razorpayKeySecret && api.razorpayKeySecret !== "********") s.api.razorpayKeySecret = api.razorpayKeySecret;
+    if (api.razorpayWebhookSecret && api.razorpayWebhookSecret !== "********") s.api.razorpayWebhookSecret = api.razorpayWebhookSecret;
   }
 
   if (storefront) {
