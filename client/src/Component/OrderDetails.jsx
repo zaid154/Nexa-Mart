@@ -45,7 +45,21 @@ export default function OrderDetailsPage() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [liveTrack, setLiveTrack] = useState(null);
+  const [trackingBusy, setTrackingBusy] = useState(false);
   const [showBanner, setShowBanner] = useState(params.get("placed") === "1");
+
+  const checkLiveTracking = async () => {
+    setTrackingBusy(true);
+    try {
+      const { data } = await api.get(`/orders/${id}/tracking`);
+      setLiveTrack(data);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setTrackingBusy(false);
+    }
+  };
 
   const load = () =>
     api
@@ -188,8 +202,35 @@ export default function OrderDetailsPage() {
                 </p>
               )}
             </div>
-            {trackingUrl && (
-              <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm">Track Package →</a>
+            <div className="flex flex-wrap gap-2">
+              {s.trackingNumber && (
+                <button type="button" onClick={checkLiveTracking} disabled={trackingBusy} className="btn btn-outline btn-sm">
+                  {trackingBusy ? "Checking..." : "Live Status"}
+                </button>
+              )}
+              {trackingUrl && (
+                <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm">Track Package →</a>
+              )}
+            </div>
+          </div>
+        )}
+
+        {liveTrack && (
+          <div className="rounded border border-slate-200 bg-white p-3.5 text-xs">
+            {!liveTrack.live ? (
+              <p className="text-slate-600">{liveTrack.reason || "Live tracking unavailable"} — showing store timeline below.</p>
+            ) : liveTrack.events?.length ? (
+              <ul className="space-y-1.5">
+                {liveTrack.carrierStatus && <li className="font-semibold text-slate-900">Current: {liveTrack.carrierStatus}</li>}
+                {liveTrack.events.map((ev, idx) => (
+                  <li key={idx} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-1.5 text-slate-600">
+                    <span><strong className="text-slate-800">{ev.status}</strong>{ev.location ? ` · ${ev.location}` : ""}</span>
+                    <span className="text-slate-400">{ev.date}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-600">No courier scans reported yet for this AWB.</p>
             )}
           </div>
         )}

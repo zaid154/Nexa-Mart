@@ -18,7 +18,7 @@ Full-stack MERN electronics e-commerce storefront and admin panel built with Rea
 - **Product Pages:** Image gallery with color swatches, stock status, specs table, wishlist toggle, share link, related products, and verified-delivery reviews.
 - **Cart & Wishlist:** Persistent cart and wishlist, quantity controls, coupon apply/remove preview, dynamic free-shipping threshold calculation.
 - **3-Step Checkout:** Multi-address book (up to 10 saved addresses), order summary, coupon discount, and payment selection (**Razorpay** test mode or **Cash on Delivery**).
-- **Order Tracking & Invoices:** Order history, 7-step tracking timeline, admin-managed courier metadata (partner, AWB, tracking URL, ETA), order cancellation, return requests with proof image uploads, and printable GST tax invoices.
+- **Order Tracking & Invoices:** Order history, 7-step tracking timeline, courier metadata (partner, AWB, tracking URL, ETA) with optional Shiprocket live AWB tracking (`SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD`), order cancellation, return requests with proof image uploads, and printable GST tax invoices.
 - **Auth & Security:** Email OTP verification & password reset (Brevo HTTPS API / SMTP), JWT access tokens in memory, HttpOnly refresh cookie with atomic rotation, Zod v4 request validation, Helmet, CORS, rate limiting, and `express-mongo-sanitize`.
 - **Reliability:** Atomic `$gte` stock reservation with rollback, atomic coupon usage caps, `idempotencyKey` duplicate-order guard, constant-time Razorpay HMAC-SHA256 verification bound to the stored order ID, and idempotent webhooks (`WebhookEvent` TTL dedupe).
 
@@ -144,7 +144,7 @@ npm run build
 | **Cart** | `GET/POST/DELETE /api/cart`, `PUT/DELETE /api/cart/:productId` |
 | **Wishlist** | `GET/POST /api/wishlist`, `DELETE /api/wishlist/:productId` |
 | **Coupons** | `POST /api/coupons/validate`, `GET/POST /api/coupons`, `PUT/DELETE /api/coupons/:id` |
-| **Orders** | `GET /api/orders/return-reasons`, `POST /api/orders`, `GET /api/orders/my`, `GET /api/orders/:id`, `PUT /api/orders/:id/cancel`, `POST /api/orders/:id/return`, `GET /api/orders/:id/return-image/:imageId` |
+| **Orders** | `GET /api/orders/return-reasons`, `POST /api/orders`, `GET /api/orders/my`, `GET /api/orders/:id`, `GET /api/orders/:id/tracking`, `PUT /api/orders/:id/cancel`, `POST /api/orders/:id/return`, `GET /api/orders/:id/return-image/:imageId` |
 | **Payments** | `POST /api/payment/razorpay/:orderId`, `POST /api/payment/verify`, `POST /api/payment/webhook` |
 | **Pages** | `GET /api/pages`, `GET /api/pages/:slug`, `GET/POST /api/admin/pages`, `PUT/DELETE /api/admin/pages/:slug` |
 | **Settings** | `GET /api/admin/settings/{public,invoice}`, `GET/PUT /api/admin/settings`, `POST /api/admin/settings/test-email` |

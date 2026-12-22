@@ -58,3 +58,7 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: Nexa Mart
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false

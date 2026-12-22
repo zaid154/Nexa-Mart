@@ -194,3 +194,50 @@ export const getReturnImage = asyncHandler(async (req, res) => {
 });
 
 export const getReturnReasons = (req, res) => res.json({ reasons: RETURN_REASONS });
+
+let srToken = { value: "", exp: 0 };
+
+const getShiprocketToken = async () => {
+  if (srToken.value && Date.now() < srToken.exp) return srToken.value;
+  const email = process.env.SHIPROCKET_EMAIL?.trim();
+  const password = process.env.SHIPROCKET_PASSWORD?.trim();
+  if (!email || !password) return null;
+  const res = await fetch("https://apiv2.shiprocket.in/v1/external/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error("Shiprocket authentication failed");
+  const { token } = await res.json();
+  if (!token) throw new Error("Shiprocket token missing");
+  srToken = { value: token, exp: Date.now() + 9 * 24 * 60 * 60 * 1000 };
+  return token;
+};
+
+export const trackOrder = asyncHandler(async (req, res) => {
+  const order = await loadOwnedOrder(req, res, true);
+  const shipment = order.shipment || null;
+  const awb = shipment?.trackingNumber?.trim();
+  if (!awb) return res.json({ live: false, reason: "No AWB number assigned yet", shipment, events: [] });
+
+  const token = await getShiprocketToken();
+  if (!token) return res.json({ live: false, reason: "Live carrier API is not configured", shipment, events: [] });
+
+  const r = await fetch(`https://apiv2.shiprocket.in/v1/external/courier/track/awb/${encodeURIComponent(awb)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) { res.status(502); throw new Error("Failed to fetch live courier tracking"); }
+  const data = await r.json();
+  const td = data?.tracking_data || {};
+  const events = (td.shipment_track_activities || []).map((e) => ({
+    status: e.activity || e["sr-status-label"] || "Update",
+    location: e.location || "",
+    date: e.date || "",
+  }));
+  res.json({
+    live: true,
+    shipment,
+    carrierStatus: td.shipment_track?.[0]?.current_status || "",
+    events,
+  });
+});
