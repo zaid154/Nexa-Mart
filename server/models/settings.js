@@ -31,7 +31,7 @@ const settingsSchema = new mongoose.Schema(
     site: {
       name: { type: String, default: "NexaMart" },
       logo: { type: String, default: "" },
-      supportEmail: { type: String, default: "trendykart.app@gmail.com" },
+      supportEmail: { type: String, default: "zaidm1323@gmail.com" },
     },
     company: {
       name: { type: String, default: "NexaMart Electronics Pvt Ltd" },
@@ -72,7 +72,8 @@ const settingsSchema = new mongoose.Schema(
       },
       footerTagline: {
         type: String,
-        default: "",
+        default:
+          "Your destination for premium electronics. Genuine products, secure payments, and fast delivery across India.",
       },
       footerCredit: { type: String, default: "Created by Mohd Zaid" },
       footerAddress: {

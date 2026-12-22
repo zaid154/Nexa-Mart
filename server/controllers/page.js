@@ -16,7 +16,7 @@ const DEFAULT_PAGES = [
     slug: "contact",
     title: "Contact Us",
     content:
-      "<h2>Get in Touch</h2><p>Have a question or feedback about this project? Feel free to reach out.</p><ul><li><strong>Email:</strong> trendykart.app@gmail.com</li><li><strong>GitHub:</strong> <a href='https://github.com/zaid154' target='_blank'>github.com/zaid154</a></li><li><strong>LinkedIn:</strong> <a href='https://www.linkedin.com/in/mohd-zaid-794090231/' target='_blank'>Mohd Zaid</a></li></ul>",
+      "<h2>Get in Touch</h2><p>Have a question or feedback about this project? Feel free to reach out.</p><ul><li><strong>Email:</strong> zaidm1323@gmail.com</li><li><strong>GitHub:</strong> <a href='https://github.com/zaid154' target='_blank'>github.com/zaid154</a></li><li><strong>LinkedIn:</strong> <a href='https://www.linkedin.com/in/mohd-zaid-794090231/' target='_blank'>Mohd Zaid</a></li></ul>",
   },
   {
     slug: "privacy",
@@ -46,7 +46,7 @@ const DEFAULT_PAGES = [
     slug: "faq",
     title: "FAQ",
     content:
-      "<h2>Frequently Asked Questions</h2><p><strong>Is this a real store?</strong><br/>No. NexaMart is a portfolio project built by Mohd Zaid to demonstrate full-stack MERN development skills.</p><p><strong>Can I place real orders?</strong><br/>You can go through the full checkout flow, but no real payments are charged and no products are shipped.</p><p><strong>What technologies are used?</strong><br/>React, Node.js, Express, MongoDB, Razorpay (test mode), Cloudinary, and Tailwind CSS.</p><p><strong>How do I contact the developer?</strong><br/>Email: trendykart.app@gmail.com or visit the <a href='/page/contact'>Contact Us</a> page.</p>",
+      "<h2>Frequently Asked Questions</h2><p><strong>Is this a real store?</strong><br/>No. NexaMart is a portfolio project built by Mohd Zaid to demonstrate full-stack MERN development skills.</p><p><strong>Can I place real orders?</strong><br/>You can go through the full checkout flow, but no real payments are charged and no products are shipped.</p><p><strong>What technologies are used?</strong><br/>React, Node.js, Express, MongoDB, Razorpay (test mode), Cloudinary, and Tailwind CSS.</p><p><strong>How do I contact the developer?</strong><br/>Email: zaidm1323@gmail.com or visit the <a href='/page/contact'>Contact Us</a> page.</p>",
   },
 ];
 

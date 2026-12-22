@@ -19,7 +19,7 @@
     "mongodb",
     "razorpay"
   ],
-  "author": "Mohd Zaid <trendykart.app@gmail.com> (https://github.com/zaid154)",
+  "author": "Mohd Zaid <zaidm1323@gmail.com> (https://github.com/zaid154)",
   "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
