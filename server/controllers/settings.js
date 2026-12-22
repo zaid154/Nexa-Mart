@@ -17,9 +17,6 @@ const maskSettings = (settings) => {
   if (obj.api?.razorpayKeySecret) {
     obj.api.razorpayKeySecret = "********";
   }
-  if (obj.api?.razorpayWebhookSecret) {
-    obj.api.razorpayWebhookSecret = "********";
-  }
 
   return obj;
 };
@@ -137,9 +134,6 @@ export const updateSettings = asyncHandler(async (req, res) => {
     }
     if (api.razorpayKeySecret && api.razorpayKeySecret !== "********") {
       settings.api.razorpayKeySecret = api.razorpayKeySecret;
-    }
-    if (api.razorpayWebhookSecret && api.razorpayWebhookSecret !== "********") {
-      settings.api.razorpayWebhookSecret = api.razorpayWebhookSecret;
     }
   }
 

@@ -49,7 +49,6 @@ const settingsSchema = new mongoose.Schema(
     api: {
       razorpayKeyId: { type: String, default: "" },
       razorpayKeySecret: { type: String, default: "", select: false },
-      razorpayWebhookSecret: { type: String, default: "", select: false },
     },
     social: {
       facebook: { type: String, default: "" },
@@ -221,9 +220,7 @@ const settingsSchema = new mongoose.Schema(
 
 // Retrieve singleton settings document including sensitive credentials
 settingsSchema.statics.getSingleton = async function () {
-  let doc = await this.findOne().select(
-    "+smtp.pass +api.razorpayKeySecret +api.razorpayWebhookSecret"
-  );
+  let doc = await this.findOne().select("+smtp.pass +api.razorpayKeySecret");
   if (!doc) {
     doc = await this.create({});
   } else if (doc.homepage?.categoryTiles?.some((t) => t.image?.endsWith("/1.webp"))) {

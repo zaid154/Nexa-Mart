@@ -29,12 +29,6 @@ export const getRazorpayKeys = async () => {
   };
 };
 
-// Resolve Razorpay webhook secret from Settings or environment variables.
-export const getRazorpayWebhookSecret = async () => {
-  const settings = await Settings.getSingleton();
-  return settings.api?.razorpayWebhookSecret || process.env.RAZORPAY_WEBHOOK_SECRET || "";
-};
-
 // Initialize Razorpay instance with resolved credentials.
 export const getRazorpay = async () => {
   const { keyId, keySecret } = await getRazorpayKeys();

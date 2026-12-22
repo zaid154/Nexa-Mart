@@ -329,17 +329,7 @@ const Settings = () => {
                 <label className="label">Razorpay Key Secret</label>
                 <input className="input" type="password" name="razorpay-key-secret" autoComplete="new-password" value={settings.api.razorpayKeySecret || ""} placeholder="********" onChange={(e) => update("api", "razorpayKeySecret", e.target.value)} />
               </div>
-              <div>
-                <label className="label">Razorpay Webhook Secret</label>
-                <input className="input" type="password" name="razorpay-webhook-secret" autoComplete="new-password" value={settings.api.razorpayWebhookSecret || ""} placeholder="********" onChange={(e) => update("api", "razorpayWebhookSecret", e.target.value)} />
-              </div>
             </div>
-            <p className="mt-3 text-sm text-ink-500">
-              In the Razorpay dashboard, add a webhook pointing to{" "}
-              <code className="rounded bg-ink-100 px-1.5 py-0.5 text-[13px] text-ink-800">/api/payment/webhook</code> with the same secret, and subscribe to
-              <code className="rounded bg-ink-100 px-1.5 py-0.5 text-[13px] text-ink-800"> payment.captured</code>, <code className="rounded bg-ink-100 px-1.5 py-0.5 text-[13px] text-ink-800">order.paid</code>,
-              <code className="rounded bg-ink-100 px-1.5 py-0.5 text-[13px] text-ink-800"> refund.processed</code> and <code className="rounded bg-ink-100 px-1.5 py-0.5 text-[13px] text-ink-800">refund.failed</code>.
-            </p>
           </>
         )}
 
