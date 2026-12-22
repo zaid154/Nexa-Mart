@@ -72,8 +72,7 @@ const settingsSchema = new mongoose.Schema(
       },
       footerTagline: {
         type: String,
-        default:
-          "Your destination for premium electronics. Genuine products, secure payments, and fast delivery across India.",
+        default: "",
       },
       footerCredit: { type: String, default: "Created by Mohd Zaid" },
       footerAddress: {
