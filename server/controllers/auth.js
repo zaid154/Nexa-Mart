@@ -1,11 +1,9 @@
-// This controller handles everything about user accounts:
-// register, verify email, login, logout, password reset and profile.
-
+import crypto from "crypto";
 import asyncHandler from "express-async-handler";
 import User from "../models/user.js";
 import Otp from "../models/otp.js";
+import Settings from "../models/settings.js";
 import { sendOtpEmail, sendOtpEmailInBackground } from "../services/email.js";
-import { generateOtpCode, getOtpExpiryMin } from "../utils/otp.js";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -16,384 +14,190 @@ import {
 } from "../services/token.js";
 import { logActivity } from "../utils/logger.js";
 
-// Return only the safe user fields (never the password) to send to the client.
-const sanitizeUser = (user) => {
-  return {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isVerified: user.isVerified,
-    status: user.status,
-    address: user.address,
-    addresses: user.addresses,
-  };
+const generateOtpCode = () => {
+  const len = Number(process.env.OTP_LENGTH) || 6;
+  return String(crypto.randomInt(0, 10 ** len)).padStart(len, "0");
 };
 
-// Check that a password is strong enough.
-// Returns an error message string, or null if the password is fine.
-const strongPassword = (password) => {
-  if (!password || password.length < 6) {
-    return "Password must be at least 6 characters";
+const getOtpExpiryMin = async () => {
+  try {
+    const s = await Settings.getSingleton();
+    return s.security.otpExpiryMin || Number(process.env.OTP_EXPIRES_MIN) || 10;
+  } catch {
+    return Number(process.env.OTP_EXPIRES_MIN) || 10;
   }
-  return null;
+};
+
+const sanitizeUser = (u) => ({
+  _id: u._id,
+  name: u.name,
+  email: u.email,
+  role: u.role,
+  isVerified: u.isVerified,
+  status: u.status,
+  address: u.address,
+  addresses: u.addresses,
+});
+
+const strongPassword = (p) => (!p || p.length < 6 ? "Password must be at least 6 characters" : null);
+const normEmail = (e) => String(e || "").toLowerCase().trim();
+
+const OTP_ERR = {
+  expired: "OTP has expired",
+  max_attempts: "Too many attempts. Request a new OTP.",
 };
 
 const issueSession = async (user, res) => {
   const accessToken = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id.toString());
-  const tokenHash = hashToken(refreshToken);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
   await User.updateOne(
     { _id: user._id },
-    { $push: { refreshTokens: { $each: [{ tokenHash, expiresAt }], $slice: -5 } } }
+    { $push: { refreshTokens: { $each: [{ tokenHash: hashToken(refreshToken), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }], $slice: -5 } } }
   );
-
   res.cookie(REFRESH_COOKIE, refreshToken, getRefreshCookieOptions());
-
   return accessToken;
 };
 
-// POST /api/auth/register  - create a new account and send a verify OTP.
 export const registerUser = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
-
-  // All three fields are required.
-  if (!name || !email || !password) {
-    res.status(400);
-    throw new Error("Please provide name, email and password");
-  }
-
-  // Make sure the password is strong enough.
+  if (!name || !email || !password) { res.status(400); throw new Error("Please provide name, email and password"); }
   const pwdErr = strongPassword(password);
-  if (pwdErr) {
-    res.status(400);
-    throw new Error(pwdErr);
-  }
+  if (pwdErr) { res.status(400); throw new Error(pwdErr); }
 
-  // Do not allow duplicate verified accounts. If unverified, refresh password and send new OTP.
-  const exists = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
+  const normalized = normEmail(email);
+  const exists = await User.findOne({ email: normalized, isDeleted: { $ne: true } });
   if (exists) {
-    if (!exists.isVerified) {
-      exists.name = name;
-      exists.password = password;
-      await exists.save();
-
-      const code = generateOtpCode();
-      const expiryMin = await getOtpExpiryMin();
-      await Otp.createOtp(email, code, "verify", expiryMin);
-      sendOtpEmailInBackground({ to: email, name, otp: code, purpose: "verify" });
-
-      return res.status(200).json({
-        message: "Account already exists but is unverified. We sent a new verification code.",
-        email,
-        requiresVerification: true,
-      });
-    }
-
-    res.status(400);
-    throw new Error("User with this email already exists. Please log in.");
+    if (exists.isVerified) { res.status(400); throw new Error("User with this email already exists. Please log in."); }
+    Object.assign(exists, { name, password });
+    await exists.save();
+    const code = generateOtpCode();
+    await Otp.createOtp(normalized, code, "verify", await getOtpExpiryMin());
+    sendOtpEmailInBackground({ to: normalized, name, otp: code, purpose: "verify" });
+    return res.status(200).json({ message: "Account already exists but is unverified. We sent a new verification code.", email, requiresVerification: true });
   }
 
-  // Create the user as not-yet-verified.
-  const user = await User.create({ name, email: email.toLowerCase(), password, isVerified: false });
-
-  // Make and email a verification OTP. The account exists from here on, so the
-  // email goes out in the background: a slow or failing mail provider must not
-  // hold up (or fail) a registration that already succeeded.
+  const user = await User.create({ name, email: normalized, password, isVerified: false });
   const code = generateOtpCode();
-  const expiryMin = await getOtpExpiryMin();
-  await Otp.createOtp(email, code, "verify", expiryMin);
-  sendOtpEmailInBackground({ to: email, name, otp: code, purpose: "verify" });
-
-  await logActivity({
-    type: "auth",
-    actor: user._id,
-    action: "register",
-    meta: { email },
-    ip: req.ip,
-  });
-
-  res.status(201).json({
-    message: "Account created. Please verify your email with the OTP sent.",
-    email,
-    requiresVerification: true,
-  });
+  await Otp.createOtp(normalized, code, "verify", await getOtpExpiryMin());
+  sendOtpEmailInBackground({ to: normalized, name, otp: code, purpose: "verify" });
+  await logActivity({ type: "auth", actor: user._id, action: "register", meta: { email }, ip: req.ip });
+  res.status(201).json({ message: "Account created. Please verify your email with the OTP sent.", email, requiresVerification: true });
 });
 
-// POST /api/auth/verify-otp  - verify the email using the OTP code.
 export const verifyOtp = asyncHandler(async (req, res) => {
   const { email, code } = req.body;
+  if (!email || !code) { res.status(400); throw new Error("Email and OTP code are required"); }
+  const normalized = normEmail(email);
+  const otp = await Otp.findOne({ email: normalized, purpose: "verify" });
+  if (!otp) { res.status(400); throw new Error("OTP not found or expired. Request a new one."); }
 
-  if (!email || !code) {
-    res.status(400);
-    throw new Error("Email and OTP code are required");
-  }
-
-  // Find the verify OTP for this email.
-  const otp = await Otp.findOne({ email: email.toLowerCase(), purpose: "verify" });
-  if (!otp) {
-    res.status(400);
-    throw new Error("OTP not found or expired. Request a new one.");
-  }
-
-  // Check the typed code. If it failed, choose a clear message.
   const result = await otp.verifyCode(code);
-  if (!result.ok) {
-    let message;
-    if (result.reason === "expired") {
-      message = "OTP has expired";
-    } else if (result.reason === "max_attempts") {
-      message = "Too many attempts. Request a new OTP.";
-    } else {
-      message = "Invalid OTP";
-    }
-    res.status(400);
-    throw new Error(message);
-  }
+  if (!result.ok) { res.status(400); throw new Error(OTP_ERR[result.reason] || "Invalid OTP"); }
 
-  // Find the user and mark them as verified.
-  const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
-    res.status(404);
-    throw new Error("User not found");
-  }
+  const user = await User.findOne({ email: normalized });
+  if (!user) { res.status(404); throw new Error("User not found"); }
 
   user.isVerified = true;
   await otp.deleteOne();
   await User.updateOne({ _id: user._id }, { $set: { isVerified: true } });
   const token = await issueSession(user, res);
-
-  await logActivity({
-    type: "auth",
-    actor: user._id,
-    action: "email_verified",
-    ip: req.ip,
-  });
-
+  await logActivity({ type: "auth", actor: user._id, action: "email_verified", ip: req.ip });
   res.json({ user: sanitizeUser(user), token, message: "Email verified successfully" });
 });
 
-// POST /api/auth/resend-otp  - send a fresh OTP code.
 export const resendOtp = asyncHandler(async (req, res) => {
   const { email, purpose = "verify" } = req.body;
-
-  if (!email) {
-    res.status(400);
-    throw new Error("Email is required");
-  }
-
-  const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
-    res.status(404);
-    throw new Error("User not found");
-  }
-
-  // No need to verify again if the email is already verified.
-  if (purpose === "verify" && user.isVerified) {
-    res.status(400);
-    throw new Error("Email is already verified");
-  }
-
-  // Decide the purpose to use for the email.
-  let emailPurpose;
-  if (purpose === "reset") {
-    emailPurpose = "reset";
-  } else {
-    emailPurpose = "verify";
-  }
+  if (!email) { res.status(400); throw new Error("Email is required"); }
+  const normalized = normEmail(email);
+  const user = await User.findOne({ email: normalized });
+  if (!user) { res.status(404); throw new Error("User not found"); }
+  if (purpose === "verify" && user.isVerified) { res.status(400); throw new Error("Email is already verified"); }
 
   const code = generateOtpCode();
-  const expiryMin = await getOtpExpiryMin();
-  await Otp.createOtp(email, code, purpose, expiryMin);
-  await sendOtpEmail({
-    to: email,
-    name: user.name,
-    otp: code,
-    purpose: emailPurpose,
-  });
-
+  await Otp.createOtp(normalized, code, purpose, await getOtpExpiryMin());
+  await sendOtpEmail({ to: normalized, name: user.name, otp: code, purpose: purpose === "reset" ? "reset" : "verify" });
   res.json({ message: "OTP sent to your email" });
 });
 
-// POST /api/auth/login  - log a user in.
 export const loginUser = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-
-  // Find the user and include the password field for checking.
-  const normalizedEmail = String(email || "").toLowerCase().trim();
-  const user = await User.findOne({ email: normalizedEmail, isDeleted: { $ne: true } }).select("+password");
-
-  // If there is no user, or the password is wrong, log it and reject.
+  const user = await User.findOne({ email: normEmail(email), isDeleted: { $ne: true } }).select("+password");
   if (!user || !(await user.matchPassword(password))) {
-    await logActivity({
-      type: "security",
-      action: "login_failed",
-      meta: { email },
-      ip: req.ip,
-    });
+    await logActivity({ type: "security", action: "login_failed", meta: { email }, ip: req.ip });
     res.status(401);
     throw new Error("Invalid email or password");
   }
-
-  // The email must be verified first.
   if (!user.isVerified) {
     const code = generateOtpCode();
-    const expiryMin = await getOtpExpiryMin();
-    await Otp.createOtp(user.email, code, "verify", expiryMin);
+    await Otp.createOtp(user.email, code, "verify", await getOtpExpiryMin());
     sendOtpEmailInBackground({ to: user.email, name: user.name, otp: code, purpose: "verify" });
-
-    return res.status(403).json({
-      message: "Please verify your email before logging in. A new OTP has been sent.",
-      requiresVerification: true,
-      email: user.email,
-    });
+    return res.status(403).json({ message: "Please verify your email before logging in. A new OTP has been sent.", requiresVerification: true, email: user.email });
   }
-
-  // Suspended accounts cannot log in.
-  if (user.status === "suspended") {
-    res.status(403);
-    throw new Error("Your account has been suspended. Contact support.");
-  }
+  if (user.status === "suspended") { res.status(403); throw new Error("Your account has been suspended. Contact support."); }
 
   const token = await issueSession(user, res);
-
-  await logActivity({
-    type: "login",
-    actor: user._id,
-    action: "login_success",
-    ip: req.ip,
-  });
-
+  await logActivity({ type: "login", actor: user._id, action: "login_success", ip: req.ip });
   res.json({ user: sanitizeUser(user), token });
 });
 
-// POST /api/auth/forgot-password  - send a reset code if the email exists.
 export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
-
-  if (!email) {
-    res.status(400);
-    throw new Error("Email is required");
-  }
-
-  // Only send a code if the user exists, but do not reveal that to the caller.
-  const normalizedEmail = String(email || "").toLowerCase().trim();
-  const user = await User.findOne({ email: normalizedEmail, isDeleted: { $ne: true } });
+  if (!email) { res.status(400); throw new Error("Email is required"); }
+  const normalized = normEmail(email);
+  const user = await User.findOne({ email: normalized, isDeleted: { $ne: true } });
   if (user) {
     const code = generateOtpCode();
-    const expiryMin = await getOtpExpiryMin();
-    await Otp.createOtp(normalizedEmail, code, "reset", expiryMin);
-    // Sent in the background so that a known email does not take measurably
-    // longer (or error) than an unknown one, which would undo the guarantee
-    // the shared response below is meant to give.
-    sendOtpEmailInBackground({ to: normalizedEmail, name: user.name, otp: code, purpose: "reset" });
+    await Otp.createOtp(normalized, code, "reset", await getOtpExpiryMin());
+    // Send in background so response time does not reveal whether email exists.
+    sendOtpEmailInBackground({ to: normalized, name: user.name, otp: code, purpose: "reset" });
   }
-
-  // Always send the same response to prevent email enumeration.
   res.json({ message: "If that email exists, a reset code has been sent" });
 });
 
-// POST /api/auth/reset-password  - set a new password using a reset code.
 export const resetPassword = asyncHandler(async (req, res) => {
   const { email, code, password } = req.body;
-
-  if (!email || !code || !password) {
-    res.status(400);
-    throw new Error("Email, code and new password are required");
-  }
-
-  // The new password must still be strong.
+  if (!email || !code || !password) { res.status(400); throw new Error("Email, code and new password are required"); }
   const pwdErr = strongPassword(password);
-  if (pwdErr) {
-    res.status(400);
-    throw new Error(pwdErr);
-  }
+  if (pwdErr) { res.status(400); throw new Error(pwdErr); }
 
-  // Find the reset OTP.
-  const otp = await Otp.findOne({ email: email.toLowerCase(), purpose: "reset" });
-  if (!otp) {
-    res.status(400);
-    throw new Error("Reset code not found or expired");
-  }
-
-  // Check the code.
+  const normalized = normEmail(email);
+  const otp = await Otp.findOne({ email: normalized, purpose: "reset" });
+  if (!otp) { res.status(400); throw new Error("Reset code not found or expired"); }
   const result = await otp.verifyCode(code);
-  if (!result.ok) {
-    let message;
-    if (result.reason === "expired") {
-      message = "Code has expired";
-    } else {
-      message = "Invalid code";
-    }
-    res.status(400);
-    throw new Error(message);
-  }
+  if (!result.ok) { res.status(400); throw new Error(result.reason === "expired" ? "Code has expired" : "Invalid code"); }
 
-  // Find the user and set the new password.
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
-  if (!user) {
-    res.status(404);
-    throw new Error("User not found");
-  }
+  const user = await User.findOne({ email: normalized }).select("+password");
+  if (!user) { res.status(404); throw new Error("User not found"); }
 
   user.password = password;
-  // Clear all refresh tokens so old sessions are logged out.
   user.refreshTokens = [];
   await otp.deleteOne();
   await user.save();
-
-  await logActivity({
-    type: "auth",
-    actor: user._id,
-    action: "password_reset",
-    ip: req.ip,
-  });
-
+  await logActivity({ type: "auth", actor: user._id, action: "password_reset", ip: req.ip });
   res.json({ message: "Password reset successfully. You can now log in." });
 });
 
 export const refreshToken = asyncHandler(async (req, res) => {
   const token = req.cookies?.[REFRESH_COOKIE];
-  if (!token) {
-    return res.status(200).json({ success: true, loggedIn: false, token: null, user: null });
-  }
+  if (!token) return res.status(200).json({ success: true, loggedIn: false, token: null, user: null });
 
   const { userId } = parseRefreshToken(token);
-  if (!userId) {
-    res.status(401);
-    throw new Error("Invalid refresh token");
-  }
+  if (!userId) { res.status(401); throw new Error("Invalid refresh token"); }
 
   const hashed = hashToken(token);
   const user = await User.findOneAndUpdate(
-    {
-      _id: userId,
-      isDeleted: { $ne: true },
-      refreshTokens: { $elemMatch: { tokenHash: hashed, expiresAt: { $gt: new Date() } } },
-    },
+    { _id: userId, isDeleted: { $ne: true }, refreshTokens: { $elemMatch: { tokenHash: hashed, expiresAt: { $gt: new Date() } } } },
     { $pull: { refreshTokens: { tokenHash: hashed } } },
     { new: true }
   );
+  if (!user) { res.status(401); throw new Error("Invalid refresh token"); }
+  if (user.status === "suspended") { res.status(403); throw new Error("Account suspended"); }
 
-  if (!user) {
-    res.status(401);
-    throw new Error("Invalid refresh token");
-  }
-
-  if (user.status === "suspended") {
-    res.status(403);
-    throw new Error("Account suspended");
-  }
-
-  const accessToken = await issueSession(user, res);
-  res.json({ token: accessToken });
+  res.json({ token: await issueSession(user, res) });
 });
 
 export const logoutUser = asyncHandler(async (req, res) => {
   const token = req.cookies?.[REFRESH_COOKIE];
-
   if (token && req.user) {
     const hashed = hashToken(token);
     await User.updateOne(
@@ -401,47 +205,23 @@ export const logoutUser = asyncHandler(async (req, res) => {
       { $pull: { refreshTokens: { $or: [{ tokenHash: hashed }, { expiresAt: { $lte: new Date() } }] } } }
     );
   }
-
   res.clearCookie(REFRESH_COOKIE, getRefreshCookieOptions());
   res.json({ message: "Logged out" });
 });
 
-// GET /api/auth/profile  - return the logged-in user's profile.
-export const getProfile = asyncHandler(async (req, res) => {
-  res.json({ user: sanitizeUser(req.user) });
-});
+export const getProfile = asyncHandler(async (req, res) => res.json({ user: sanitizeUser(req.user) }));
 
-// PUT /api/auth/profile  - update the logged-in user's profile.
 export const updateProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).select("+password");
-  if (!user) {
-    res.status(404);
-    throw new Error("User not found");
-  }
-
+  if (!user) { res.status(404); throw new Error("User not found"); }
   const { name, password, address, addresses } = req.body;
-
-  if (name) {
-    user.name = name;
-  }
-
-  // If a new password is given, check it is strong before setting it.
+  if (name) user.name = name;
   if (password) {
     const pwdErr = strongPassword(password);
-    if (pwdErr) {
-      res.status(400);
-      throw new Error(pwdErr);
-    }
+    if (pwdErr) { res.status(400); throw new Error(pwdErr); }
     user.password = password;
   }
-
-  if (address) {
-    user.address = address;
-  }
-  if (addresses) {
-    user.addresses = addresses;
-  }
-
-  const updated = await user.save();
-  res.json({ user: sanitizeUser(updated) });
+  if (address) user.address = address;
+  if (addresses) user.addresses = addresses;
+  res.json({ user: sanitizeUser(await user.save()) });
 });

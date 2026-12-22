@@ -2,10 +2,11 @@ import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./Component/navbar.jsx";
 import Footer from "./Component/footer.jsx";
-import PageShell from "./Component/pageShell.jsx";
 import Loader from "./Component/loader.jsx";
 import { ProtectedRoute, AdminRoute } from "./Component/protectedRoute.jsx";
 import MobileBottomNav from "./Component/mobileBottomNav.jsx";
+
+const AUTH_PATHS = new Set(["/login", "/register", "/verify-otp", "/forgot-password", "/reset-password"]);
 
 // Lazy-loaded pages
 const HomePage = lazy(() => import("./Component/Home.jsx"));
@@ -45,17 +46,11 @@ function PageLoader() {
 }
 
 export default function App() {
-  const location = useLocation();
-  const isAdminPage = location.pathname.startsWith("/admin");
-
-  return (
-    <div className="flex min-h-screen flex-col bg-[#f1f3f6]">
-      {!isAdminPage && <Navbar />}
-      {!isAdminPage && <MobileBottomNav />}
-
-      <main className="flex flex-1 flex-col bg-[#f1f3f6]">
-        <PageShell>
-          <Suspense fallback={<PageLoader />}>
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith("/admin");
+  const isAuth = AUTH_PATHS.has(pathname);
+  const content = (
+    <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Public storefront routes */}
               <Route path="/" element={<HomePage />} />
@@ -144,11 +139,29 @@ export default function App() {
 
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
-          </Suspense>
-        </PageShell>
-      </main>
+    </Suspense>
+  );
 
-      {!isAdminPage && <Footer />}
+  return (
+    <div className="flex min-h-screen flex-col bg-[#f1f3f6]">
+      {!isAdmin && <Navbar />}
+      {!isAdmin && <MobileBottomNav />}
+      <main className="flex flex-1 flex-col bg-[#f1f3f6]">
+        {isAdmin ? (
+          content
+        ) : (
+          <div
+            className={
+              isAuth
+                ? "flex w-full flex-1 flex-col items-center justify-center px-4 py-10"
+                : "mx-auto w-full max-w-[1280px] flex-1 px-3 pb-16 pt-2 sm:px-6 sm:pb-12 sm:pt-3"
+            }
+          >
+            {content}
+          </div>
+        )}
+      </main>
+      {!isAdmin && <Footer />}
     </div>
   );
 }

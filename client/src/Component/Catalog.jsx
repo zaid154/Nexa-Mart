@@ -3,17 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import api from "../api/client.js";
 import ProductCard from "./productCard.jsx";
 
-const CATEGORIES = [
-  "All",
-  "Smartphones",
-  "Laptops",
-  "Audio",
-  "Smartwatches",
-  "Accessories",
-  "Tablets",
-  "Cameras",
-];
-
+const DEFAULT_CATS = ["All", "Smartphones", "Laptops", "Audio", "Smartwatches", "Accessories", "Tablets", "Cameras"];
 const PRICE_RANGES = [
   { label: "All Prices", min: 0, max: Infinity },
   { label: "Under ₹2,000", min: 0, max: 2000 },
@@ -24,7 +14,6 @@ const PRICE_RANGES = [
 
 export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-
   const activeCategory = searchParams.get("category") || "All";
   const activeBrand = searchParams.get("brand") || "All";
   const activeSearch = searchParams.get("keyword") || searchParams.get("search") || "";
@@ -34,73 +23,54 @@ export default function CatalogPage() {
 
   const [products, setProducts] = useState([]);
   const [brands, setBrands] = useState([]);
-  const [categories, setCategories] = useState(CATEGORIES);
+  const [categories, setCategories] = useState(DEFAULT_CATS);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [selectedPriceRange, setSelectedPriceRange] = useState(0);
+  const [priceIdx, setPriceIdx] = useState(0);
   const [minRating, setMinRating] = useState(0);
 
-  // Load distinct categories and brands from the backend for dynamic filter options
   useEffect(() => {
-    let isMounted = true;
+    let active = true;
     api
       .get("/products/filters")
       .then((res) => {
-        if (!isMounted) return;
+        if (!active) return;
         const apiCats = res.data?.categories || [];
-        const apiBrands = res.data?.brands || [];
-        if (apiCats.length > 0) {
-          setCategories(["All", ...apiCats.sort()]);
-        }
-        setBrands(["All", ...apiBrands.sort()]);
+        if (apiCats.length) setCategories(["All", ...apiCats.sort()]);
+        setBrands(["All", ...(res.data?.brands || []).sort()]);
       })
       .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
+    return () => { active = false; };
   }, []);
 
-  // Fetch products matching category, brand, search, featured, sort, and pagination filters
   useEffect(() => {
-    let isMounted = true;
+    let active = true;
     setLoading(true);
-
-    const params = {
-      page: activePage,
-      limit: 12,
-      sort: activeSort,
-    };
-    if (activeCategory && activeCategory !== "All") params.category = activeCategory;
-    if (activeBrand && activeBrand !== "All") params.brand = activeBrand;
+    const range = PRICE_RANGES[priceIdx];
+    const params = { page: activePage, limit: 12, sort: activeSort };
+    if (activeCategory !== "All") params.category = activeCategory;
+    if (activeBrand !== "All") params.brand = activeBrand;
     if (activeSearch) params.keyword = activeSearch;
     if (activeFeatured === "true") params.featured = "true";
-
-    const priceFilter = PRICE_RANGES[selectedPriceRange];
-    if (priceFilter && priceFilter.min > 0) params.minPrice = priceFilter.min;
-    if (priceFilter && priceFilter.max < Infinity) params.maxPrice = priceFilter.max;
+    if (range?.min > 0) params.minPrice = range.min;
+    if (range?.max < Infinity) params.maxPrice = range.max;
     if (minRating > 0) params.rating = minRating;
 
     api
       .get("/products", { params })
       .then((res) => {
-        if (!isMounted) return;
+        if (!active) return;
         const list = res.data?.products || [];
+        const count = res.data?.total || list.length;
         setProducts(list);
-        setTotal(res.data?.total || list.length);
-        setTotalPages(res.data?.pages || Math.ceil((res.data?.total || list.length) / 12) || 1);
+        setTotal(count);
+        setTotalPages(res.data?.pages || Math.ceil(count / 12) || 1);
       })
-      .catch(() => {
-        if (isMounted) setProducts([]);
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [activeCategory, activeBrand, activeSearch, activeFeatured, activeSort, activePage, selectedPriceRange, minRating]);
+      .catch(() => active && setProducts([]))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [activeCategory, activeBrand, activeSearch, activeFeatured, activeSort, activePage, priceIdx, minRating]);
 
   const updateParam = (key, val) => {
     const next = new URLSearchParams(searchParams);
@@ -108,159 +78,88 @@ export default function CatalogPage() {
       next.delete("search");
       next.delete("keyword");
       if (val) next.set("keyword", val);
-    } else if (val && val !== "All") {
-      next.set(key, val);
-    } else {
-      next.delete(key);
-    }
+    } else if (val && val !== "All") next.set(key, val);
+    else next.delete(key);
     next.set("page", "1");
     setSearchParams(next);
   };
 
-  const resetToPageOne = () => {
-    if (activePage !== 1) {
-      const next = new URLSearchParams(searchParams);
-      next.set("page", "1");
-      setSearchParams(next);
-    }
+  const toPageOne = () => {
+    if (activePage === 1) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("page", "1");
+    setSearchParams(next);
   };
 
-  const handleResetFilters = () => {
-    setSelectedPriceRange(0);
-    setMinRating(0);
-    setSearchParams({});
-  };
+  const resetAll = () => { setPriceIdx(0); setMinRating(0); setSearchParams({}); };
 
   return (
-    <div className="max-w-[1360px] mx-auto px-3 sm:px-4 lg:px-6 py-4">
-      {/* Search Header Banner */}
+    <div className="mx-auto max-w-[1360px] px-3 py-4 sm:px-4 lg:px-6">
       {activeSearch && (
-        <div className="mb-4 p-3.5 bg-blue-50 border border-blue-200 rounded-xs flex items-center justify-between">
-          <span className="text-sm text-blue-900 font-medium">
-            Search results for <strong className="text-blue-700">"{activeSearch}"</strong> ({total} items found)
-          </span>
-          <button
-            type="button"
-            onClick={() => updateParam("keyword", "")}
-            className="text-xs text-blue-600 hover:text-blue-800 font-bold underline"
-          >
-            Clear Search
-          </button>
+        <div className="mb-4 flex items-center justify-between rounded border border-accent-100 bg-accent-50 p-3 text-sm text-accent-700">
+          <span>Search results for <strong>"{activeSearch}"</strong> ({total} items found)</span>
+          <button type="button" onClick={() => updateParam("keyword", "")} className="text-xs font-bold underline">Clear Search</button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-5">
-        {/* Left Filter Sidebar */}
-        <aside className="bg-white rounded-xs border border-slate-200 p-4 sm:p-5 self-start flex flex-col gap-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="grid gap-4 md:grid-cols-4">
+        <aside className="panel flex flex-col gap-5 self-start p-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">Filters</h2>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="text-xs text-blue-600 hover:underline font-semibold"
-            >
-              Reset All
-            </button>
+            <button type="button" onClick={resetAll} className="text-xs font-semibold text-accent-600 hover:underline">Reset All</button>
           </div>
 
-          {/* Categories */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Category</h3>
-            <div className="flex flex-col gap-1.5">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Category</h3>
+            <div className="flex flex-col gap-1">
               {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => updateParam("category", cat)}
-                  className={`text-left text-xs py-1 px-2 rounded font-medium transition-colors ${
- activeCategory === cat ? "bg-blue-50 text-blue-700 font-bold" : "text-slate-600 hover:bg-slate-50"
- }`}
-                >
+                <button key={cat} type="button" onClick={() => updateParam("category", cat)} className={`rounded px-2 py-1 text-left text-xs font-medium ${activeCategory === cat ? "bg-accent-50 font-bold text-accent-700" : "text-slate-600 hover:bg-slate-50"}`}>
                   {cat}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Brands */}
           {brands.length > 1 && (
-            <div className="pt-3 border-t border-slate-100">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Brand</h3>
-              <select
-                value={activeBrand}
-                onChange={(e) => updateParam("brand", e.target.value)}
-                aria-label="Filter by brand"
-                className="w-full text-xs border border-slate-300 rounded-md px-2.5 py-2 bg-white font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
-              >
-                {brands.map((brand) => (
-                  <option key={brand} value={brand}>
-                    {brand === "All" ? "All Brands" : brand}
-                  </option>
-                ))}
+            <div className="border-t border-slate-100 pt-3">
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Brand</h3>
+              <select value={activeBrand} onChange={(e) => updateParam("brand", e.target.value)} aria-label="Filter by brand" className="select py-1.5 text-xs">
+                {brands.map((b) => <option key={b} value={b}>{b === "All" ? "All Brands" : b}</option>)}
               </select>
             </div>
           )}
 
-          {/* Price Ranges */}
-          <div className="pt-3 border-t border-slate-100">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Price Range</h3>
+          <div className="border-t border-slate-100 pt-3">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Price Range</h3>
             <div className="flex flex-col gap-1.5">
-              {PRICE_RANGES.map((range, idx) => (
-                <label key={range.label} className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="priceRange"
-                    checked={selectedPriceRange === idx}
-                    onChange={() => {
-                      setSelectedPriceRange(idx);
-                      resetToPageOne();
-                    }}
-                    className="accent-blue-600"
-                  />
-                  <span>{range.label}</span>
+              {PRICE_RANGES.map((r, i) => (
+                <label key={r.label} className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                  <input type="radio" name="priceRange" checked={priceIdx === i} onChange={() => { setPriceIdx(i); toPageOne(); }} className="accent-accent-500" />
+                  {r.label}
                 </label>
               ))}
             </div>
           </div>
 
-          {/* Customer Rating */}
-          <div className="pt-3 border-t border-slate-100">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">Customer Rating</h3>
+          <div className="border-t border-slate-100 pt-3">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Customer Rating</h3>
             <div className="flex flex-col gap-1.5">
               {[4, 3].map((stars) => (
-                <label key={stars} className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="minRating"
-                    checked={minRating === stars}
-                    onChange={() => {
-                      setMinRating(minRating === stars ? 0 : stars);
-                      resetToPageOne();
-                    }}
-                    className="accent-blue-600"
-                  />
-                  <span>{stars}★ & above</span>
+                <label key={stars} className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                  <input type="radio" name="minRating" checked={minRating === stars} onChange={() => { setMinRating(minRating === stars ? 0 : stars); toPageOne(); }} className="accent-accent-500" />
+                  {stars}★ &amp; above
                 </label>
               ))}
             </div>
           </div>
         </aside>
 
-        {/* Right Product Grid Area */}
-        <section className="md:col-span-3 flex flex-col gap-4">
-          {/* Top Sort & Count Bar */}
-          <div className="bg-white rounded-xs border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-medium text-slate-600">
-              Showing <strong className="text-slate-900">{products.length}</strong> of {total} products
-            </span>
-
+        <section className="flex flex-col gap-4 md:col-span-3">
+          <div className="panel flex flex-wrap items-center justify-between gap-3 p-3.5">
+            <span className="text-xs font-medium text-slate-600">Showing <strong className="text-slate-900">{products.length}</strong> of {total} products</span>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-medium">Sort By:</span>
-              <select
-                value={activeSort}
-                onChange={(e) => updateParam("sort", e.target.value)}
-                className="text-xs border border-slate-300 rounded-md px-2.5 py-1.5 bg-white font-medium text-slate-700"
-              >
+              <span className="text-xs text-slate-500">Sort By:</span>
+              <select value={activeSort} onChange={(e) => updateParam("sort", e.target.value)} className="select w-auto py-1.5 text-xs">
                 <option value="recommended">Featured / Popular</option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="price_desc">Price: High to Low</option>
@@ -270,57 +169,27 @@ export default function CatalogPage() {
             </div>
           </div>
 
-          {/* Product Cards Grid */}
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-72 bg-white rounded-lg border border-slate-200 p-4" />
-              ))}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => <div key={i} className="panel h-72 p-4" />)}
             </div>
           ) : products.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200 p-12 text-center flex flex-col items-center">
+            <div className="panel flex flex-col items-center p-12 text-center">
               <p className="text-base font-bold text-slate-800">No products found</p>
-              <p className="text-xs text-slate-500 mt-1">Try adjusting or resetting your filter criteria.</p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="mt-4 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-md hover:bg-blue-700 transition-colors"
-              >
-                Clear All Filters
-              </button>
+              <p className="mt-1 text-xs text-slate-500">Try adjusting or resetting your filter criteria.</p>
+              <button type="button" onClick={resetAll} className="btn btn-sm mt-4">Clear All Filters</button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {products.map((prod) => (
-                <ProductCard key={prod._id} product={prod} />
-              ))}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {products.map((p) => <ProductCard key={p._id} product={p} />)}
             </div>
           )}
 
-          {/* Pagination Controls */}
           {totalPages > 1 && (
-            <div className="flex justify-center items-center gap-2 mt-4">
-              <button
-                type="button"
-                disabled={activePage <= 1}
-                onClick={() => updateParam("page", String(activePage - 1))}
-                className="px-3 py-1.5 text-xs font-semibold rounded border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
-              >
-                &larr; Prev
-              </button>
-
-              <span className="text-xs font-medium text-slate-600 px-2">
-                Page {activePage} of {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={activePage >= totalPages}
-                onClick={() => updateParam("page", String(activePage + 1))}
-                className="px-3 py-1.5 text-xs font-semibold rounded border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
-              >
-                Next &rarr;
-              </button>
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <button type="button" disabled={activePage <= 1} onClick={() => updateParam("page", String(activePage - 1))} className="btn btn-outline btn-sm">&larr; Prev</button>
+              <span className="px-2 text-xs font-medium text-slate-600">Page {activePage} of {totalPages}</span>
+              <button type="button" disabled={activePage >= totalPages} onClick={() => updateParam("page", String(activePage + 1))} className="btn btn-outline btn-sm">Next &rarr;</button>
             </div>
           )}
         </section>

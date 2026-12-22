@@ -57,13 +57,6 @@
     @apply px-3 py-1.5 text-xs;
   }
 
-  .qty-btn {
-    @apply grid shrink-0 place-items-center rounded border border-ink-200 leading-none text-ink-700 transition-colors hover:bg-ink-50 disabled:opacity-40;
-  }
-  .qty-value {
-    @apply rounded border border-ink-200 py-0.5 text-center font-medium text-ink-900;
-  }
-
   .input {
     @apply w-full rounded border border-ink-200 bg-white px-3.5 py-2 text-sm text-ink-900 placeholder:text-ink-400 transition-colors focus:border-accent-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-ink-50;
   }

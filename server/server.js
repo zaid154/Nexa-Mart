@@ -9,7 +9,6 @@ import rateLimit from "express-rate-limit";
 import mongoSanitize from "express-mongo-sanitize";
 
 import { connectDB } from "./config/db.js";
-import { validateEnv } from "./config/validateEnv.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 import authRoutes from "./routes/auth.js";
@@ -130,7 +129,8 @@ app.use(errorHandler);
 // Start server
 const start = async () => {
   try {
-    validateEnv();
+    const missing = ["MONGO_URI", "JWT_SECRET"].filter((k) => !process.env[k]?.trim());
+    if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
     await connectDB();
     app.listen(PORT, HOST, () => {
       console.log(`NexaMart server running at http://${HOST}:${PORT}`);

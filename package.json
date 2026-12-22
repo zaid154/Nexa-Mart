@@ -8,7 +8,6 @@
     "install:all": "npm install --prefix server && npm install --prefix client",
     "dev": "node dev.js",
     "seed": "npm run seed --prefix server",
-    "cloudinary:upload": "npm run cloudinary:upload --prefix server",
     "setup": "npm run install:all && npm run seed",
     "build": "npm run build --prefix client"
   }
