@@ -1,6 +1,6 @@
 // Reusable address form used in checkout and user profile
 import { useId } from "react";
-import { INDIAN_STATES, REQUIRED_ADDRESS_FIELDS } from "../utils/addressUtils.js";
+import { INDIAN_STATES, REQUIRED_ADDRESS_FIELDS } from "../utils/address.js";
 
 // Restrict input to digits only up to maxLength
 const digitsOnly = (value, maxLength) => value.replace(/\D/g, "").slice(0, maxLength);

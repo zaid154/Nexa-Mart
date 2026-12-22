@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/apiClient.js";
+import api from "../api/client.js";
 import { IconSearch } from "./icons.jsx";
-import { useSettings } from "../context/settingsContext.jsx";
-import { formatINR } from "../utils/formatUtils.js";
-import { onProductImageError, PRODUCT_IMAGE_PLACEHOLDER } from "../utils/productImageUtils.js";
+import { useSettings } from "../context/settings.jsx";
+import { formatINR } from "../utils/format.js";
+import { onProductImageError, PRODUCT_IMAGE_PLACEHOLDER } from "../utils/productImage.js";
 
 const RECENT_KEY = "nexamart_recent_searches";
 const getRecent = () => {

@@ -8,37 +8,37 @@ import { ProtectedRoute, AdminRoute } from "./Component/protectedRoute.jsx";
 import MobileBottomNav from "./Component/mobileBottomNav.jsx";
 
 // Lazy-loaded pages
-const HomePage = lazy(() => import("./Component/homePage.jsx"));
-const CatalogPage = lazy(() => import("./Component/catalogPage.jsx"));
-const ProductDetailPage = lazy(() => import("./Component/productDetailPage.jsx"));
-const CartPage = lazy(() => import("./Component/cartPage.jsx"));
-const WishlistPage = lazy(() => import("./Component/wishlistPage.jsx"));
-const LoginPage = lazy(() => import("./Component/loginPage.jsx"));
-const RegisterPage = lazy(() => import("./Component/registerPage.jsx"));
-const VerifyOtpPage = lazy(() => import("./Component/verifyOtpPage.jsx"));
-const ForgotPasswordPage = lazy(() => import("./Component/forgotPasswordPage.jsx"));
-const ResetPasswordPage = lazy(() => import("./Component/resetPasswordPage.jsx"));
-const ProfilePage = lazy(() => import("./Component/profilePage.jsx"));
-const CheckoutPage = lazy(() => import("./Component/checkoutPage.jsx"));
-const OrdersPage = lazy(() => import("./Component/ordersPage.jsx"));
-const OrderDetailsPage = lazy(() => import("./Component/orderDetailsPage.jsx"));
-const InvoicePage = lazy(() => import("./Component/invoicePage.jsx"));
-const NotFoundPage = lazy(() => import("./Component/notFoundPage.jsx"));
+const HomePage = lazy(() => import("./Component/Home.jsx"));
+const CatalogPage = lazy(() => import("./Component/Catalog.jsx"));
+const ProductDetailPage = lazy(() => import("./Component/ProductDetail.jsx"));
+const CartPage = lazy(() => import("./Component/Cart.jsx"));
+const WishlistPage = lazy(() => import("./Component/Wishlist.jsx"));
+const LoginPage = lazy(() => import("./Component/Login.jsx"));
+const RegisterPage = lazy(() => import("./Component/Register.jsx"));
+const VerifyOtpPage = lazy(() => import("./Component/VerifyOtp.jsx"));
+const ForgotPasswordPage = lazy(() => import("./Component/ForgotPassword.jsx"));
+const ResetPasswordPage = lazy(() => import("./Component/ResetPassword.jsx"));
+const ProfilePage = lazy(() => import("./Component/Profile.jsx"));
+const CheckoutPage = lazy(() => import("./Component/Checkout.jsx"));
+const OrdersPage = lazy(() => import("./Component/Orders.jsx"));
+const OrderDetailsPage = lazy(() => import("./Component/OrderDetails.jsx"));
+const InvoicePage = lazy(() => import("./Component/Invoice.jsx"));
+const NotFoundPage = lazy(() => import("./Component/NotFound.jsx"));
 const StaticPage = lazy(() => import("./Component/staticPage.jsx"));
 
 // Lazy-loaded admin pages
-const AdminLayout = lazy(() => import("./Component/admin/adminLayout.jsx"));
-const AdminDashboardPage = lazy(() => import("./Component/admin/adminDashboardPage.jsx"));
-const AdminProductsPage = lazy(() => import("./Component/admin/adminProductsPage.jsx"));
-const AdminProductFormPage = lazy(() => import("./Component/admin/adminProductFormPage.jsx"));
-const AdminOrdersPage = lazy(() => import("./Component/admin/adminOrdersPage.jsx"));
-const AdminOrderDetailPage = lazy(() => import("./Component/admin/adminOrderDetailPage.jsx"));
-const AdminReturnsPage = lazy(() => import("./Component/admin/adminReturnsPage.jsx"));
-const AdminUsersPage = lazy(() => import("./Component/admin/adminUsersPage.jsx"));
-const AdminCouponsPage = lazy(() => import("./Component/admin/adminCouponsPage.jsx"));
-const AdminSettingsPage = lazy(() => import("./Component/admin/adminSettingsPage.jsx"));
-const AdminLogsPage = lazy(() => import("./Component/admin/adminLogsPage.jsx"));
-const AdminPagesPage = lazy(() => import("./Component/admin/adminPagesPage.jsx"));
+const AdminLayout = lazy(() => import("./Component/admin/Layout.jsx"));
+const AdminDashboardPage = lazy(() => import("./Component/admin/Dashboard.jsx"));
+const AdminProductsPage = lazy(() => import("./Component/admin/Products.jsx"));
+const AdminProductFormPage = lazy(() => import("./Component/admin/ProductForm.jsx"));
+const AdminOrdersPage = lazy(() => import("./Component/admin/Orders.jsx"));
+const AdminOrderDetailPage = lazy(() => import("./Component/admin/OrderDetail.jsx"));
+const AdminReturnsPage = lazy(() => import("./Component/admin/Returns.jsx"));
+const AdminUsersPage = lazy(() => import("./Component/admin/Users.jsx"));
+const AdminCouponsPage = lazy(() => import("./Component/admin/Coupons.jsx"));
+const AdminSettingsPage = lazy(() => import("./Component/admin/Settings.jsx"));
+const AdminLogsPage = lazy(() => import("./Component/admin/Logs.jsx"));
+const AdminPagesPage = lazy(() => import("./Component/admin/Pages.jsx"));
 
 function PageLoader() {
   return <Loader full />;

@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
-import api from "../api/apiClient.js";
+import api from "../api/client.js";
 import Loader from "./loader.jsx";
 import ErrorState from "./errorState.jsx";
 
-// Renders an admin-managed CMS content page (About, Contact, Privacy, etc.).
 const StaticPage = () => {
   const { slug } = useParams();
   const [page, setPage] = useState(null);
@@ -13,13 +12,6 @@ const StaticPage = () => {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (slug === "sell") {
-      setPage(null);
-      setError("Page not found");
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setError("");
     api
@@ -55,7 +47,7 @@ const StaticPage = () => {
   });
 
   return (
-    <div className="animate-fade-in mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <article className="card p-6 sm:p-8">
         <h1 className="mb-5 text-2xl font-bold text-ink-900 sm:text-3xl">{page.title}</h1>
         <div

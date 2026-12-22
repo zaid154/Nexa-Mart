@@ -3,13 +3,13 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { formatINR } from "../utils/formatUtils.js";
-import { useCart } from "../context/cartContext.jsx";
-import { useAuth } from "../context/authContext.jsx";
-import { useToast } from "../context/toastContext.jsx";
+import { formatINR } from "../utils/format.js";
+import { useCart } from "../context/cart.jsx";
+import { useAuth } from "../context/auth.jsx";
+import { useToast } from "../context/toast.jsx";
 import CartQuantity, { findCartLine } from "./cartQuantity.jsx";
 import { IconCart, IconHeart, IconStar } from "./icons.jsx";
-import { onProductImageError, PRODUCT_IMAGE_PLACEHOLDER } from "../utils/productImageUtils.js";
+import { onProductImageError, PRODUCT_IMAGE_PLACEHOLDER } from "../utils/productImage.js";
 
 const ProductCard = ({ product, showBrand = true }) => {
   const { cart, addToCart, addToWishlist, removeFromWishlist, inWishlist } = useCart();
@@ -68,25 +68,24 @@ const ProductCard = ({ product, showBrand = true }) => {
   const outOfStock = stock === 0;
 
   return (
-    <div className="bg-white rounded-xs border border-slate-200 p-3 sm:p-4 flex flex-col justify-between hover:shadow-md transition-shadow group">
+    <div className="group flex flex-col justify-between rounded border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 sm:p-4">
       <div>
-        <div className="relative aspect-square overflow-hidden bg-white p-2 sm:p-3 flex items-center justify-center">
+        <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-white p-2 sm:p-3">
           <Link to={`/products/${product._id}`} className="block h-full w-full">
             <img
               src={image}
               alt={product.name}
               loading="lazy"
               onError={onProductImageError}
-              className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+              className="h-full w-full object-contain mix-blend-multiply"
             />
           </Link>
 
-          {/* Wishlist toggle button */}
           <button
             type="button"
             onClick={handleWishlist}
             aria-label={isWished ? "Remove from wishlist" : "Add to wishlist"}
-            className="absolute right-2 top-2 z-10 rounded-full bg-white/90 p-1.5 text-ink-600 shadow-xs backdrop-blur-xs transition hover:bg-white hover:text-copper-600 focus:outline-hidden"
+            className="absolute right-2 top-2 z-10 rounded-full border border-slate-200 bg-white p-1.5 text-ink-600 hover:text-copper-600"
           >
             <IconHeart size={16} filled={isWished} className={isWished ? "text-copper-600" : ""} />
           </button>

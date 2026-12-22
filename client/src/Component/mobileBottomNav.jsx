@@ -1,84 +1,57 @@
 import { Link, useLocation } from "react-router-dom";
-import { useAuth } from "../context/authContext.jsx";
-import { useCart } from "../context/cartContext.jsx";
+import { useAuth } from "../context/auth.jsx";
+import { useCart } from "../context/cart.jsx";
 import { IconStar, IconGrid, IconHeart, IconCart, IconUser } from "./icons.jsx";
 
-const MobileBottomNav = () => {
+const cls = (active) =>
+  `relative flex min-w-[60px] flex-col items-center justify-center px-1.5 py-1.5 text-[11px] leading-tight ${
+    active ? "font-semibold text-accent-600" : "font-medium text-ink-500 hover:text-ink-900"
+  }`;
+
+export default function MobileBottomNav() {
   const { user } = useAuth();
   const { cart, wishlist } = useCart();
-  const location = useLocation();
-  const pathname = location.pathname;
-
-  const navItems = [
-    {
-      label: "Home",
-      to: "/",
-      icon: IconStar,
-      isActive: pathname === "/",
-    },
-    {
-      label: "Explore",
-      to: "/products",
-      icon: IconGrid,
-      isActive: pathname.startsWith("/products"),
-    },
-    {
-      label: "Wishlist",
-      to: user ? "/wishlist" : "/login",
-      icon: IconHeart,
-      badge: wishlist.length,
-      isActive: pathname === "/wishlist",
-    },
-    {
-      label: "Cart",
-      to: "/cart",
-      icon: IconCart,
-      badge: cart.count,
-      isActive: pathname === "/cart",
-    },
-    {
-      label: user ? "Account" : "Login",
-      to: user ? "/profile" : "/login",
-      icon: IconUser,
-      isActive: pathname === "/profile" || pathname === "/login" || pathname === "/register",
-    },
-  ];
+  const { pathname } = useLocation();
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-ink-100 py-1.5 px-2 flex items-center justify-around lg:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const active = item.isActive;
-
-        return (
-          <Link
-            key={item.label}
-            to={item.to}
-            className={`relative flex flex-col items-center justify-center min-w-[60px] py-1 px-1.5 rounded-lg transition-all active:scale-90 ${
-              active
-                ? "text-accent-500 font-bold"
-                : "text-ink-500 hover:text-ink-900 font-medium"
-            }`}
-          >
-            <div className="relative">
-              <Icon size={20} />
-              {item.badge > 0 && (
-                <span className="absolute -top-1.5 -right-2 grid h-4 w-4 place-items-center rounded-full bg-copper-400 text-[10px] font-bold text-white shadow-xs animate-scale-in">
-                  {item.badge > 99 ? "99+" : item.badge}
-                </span>
-              )}
-            </div>
-            <span className="mt-1 text-[11px] leading-tight tracking-tight">
-              {item.label}
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-ink-200 bg-white px-2 py-1 lg:hidden">
+      <Link to="/" className={cls(pathname === "/")}>
+        <IconStar size={20} />
+        <span className="mt-1">Home</span>
+      </Link>
+      <Link to="/products" className={cls(pathname.startsWith("/products"))}>
+        <IconGrid size={20} />
+        <span className="mt-1">Explore</span>
+      </Link>
+      <Link to={user ? "/wishlist" : "/login"} className={cls(pathname === "/wishlist")}>
+        <div className="relative">
+          <IconHeart size={20} />
+          {wishlist.length > 0 && (
+            <span className="absolute -right-2 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-copper-400 text-[10px] font-bold text-white">
+              {wishlist.length > 99 ? "99+" : wishlist.length}
             </span>
-            {active && (
-              <span className="absolute top-0 h-0.5 w-6 rounded-full bg-accent-500" />
-            )}
-          </Link>
-        );
-      })}
-    </div>
+          )}
+        </div>
+        <span className="mt-1">Wishlist</span>
+      </Link>
+      <Link to="/cart" className={cls(pathname === "/cart")}>
+        <div className="relative">
+          <IconCart size={20} />
+          {cart.count > 0 && (
+            <span className="absolute -right-2 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-copper-400 text-[10px] font-bold text-white">
+              {cart.count > 99 ? "99+" : cart.count}
+            </span>
+          )}
+        </div>
+        <span className="mt-1">Cart</span>
+      </Link>
+      <Link
+        to={user ? "/profile" : "/login"}
+        className={cls(["/profile", "/login", "/register"].includes(pathname))}
+      >
+        <IconUser size={20} />
+        <span className="mt-1">{user ? "Account" : "Login"}</span>
+      </Link>
+    </nav>
   );
-};
-
-export default MobileBottomNav;
+}

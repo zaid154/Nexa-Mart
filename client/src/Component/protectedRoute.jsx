@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/authContext.jsx";
+import { useAuth } from "../context/auth.jsx";
 import Loader from "./loader.jsx";
 
 // Only lets logged in users see the page. Others go to the login page.

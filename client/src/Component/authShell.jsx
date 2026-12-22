@@ -1,13 +1,7 @@
 import Logo from "./logo.jsx";
-import {
-  IconCheckSmall,
-  IconLockSmall,
-  IconCart,
-  IconUser,
-  IconShield,
-} from "./icons.jsx";
+import { IconCheckSmall, IconLockSmall, IconCart, IconUser, IconShield } from "./icons.jsx";
 
-const ILLUSTRATIONS = {
+const ICONS = {
   bag: IconCart,
   user: IconUser,
   lock: IconLockSmall,
@@ -19,26 +13,14 @@ const Steps = ({ labels, active }) => (
     {labels.map((label, i) => {
       const done = i < active;
       const current = i === active;
-
-      let dot = "bg-ink-100 text-ink-400";
-      if (done) {
-        dot = "bg-success text-white";
-      } else if (current) {
-        dot = "bg-accent-500 text-white";
-      }
+      const dot = done ? "bg-success text-white" : current ? "bg-accent-500 text-white" : "bg-ink-100 text-ink-400";
 
       return (
         <li key={label} className="flex flex-1 items-center gap-2">
-          <span
-            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${dot}`}
-          >
+          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${dot}`}>
             {done ? <IconCheckSmall size={11} /> : i + 1}
           </span>
-          <span
-            className={`truncate text-2xs font-semibold uppercase tracking-wide ${
-              current ? "text-ink-900" : "text-ink-400"
-            }`}
-          >
+          <span className={`truncate text-2xs font-semibold uppercase tracking-wide ${current ? "text-ink-900" : "text-ink-400"}`}>
             {label}
           </span>
           {i < labels.length - 1 && (
@@ -50,7 +32,7 @@ const Steps = ({ labels, active }) => (
   </ol>
 );
 
-const AuthShell = ({
+export default function AuthShell({
   heading,
   subheading,
   bullets = [],
@@ -59,36 +41,23 @@ const AuthShell = ({
   activeStep = 0,
   footer,
   children,
-}) => {
-  const IconComponent = ILLUSTRATIONS[illustration] || IconCart;
+}) {
+  const Icon = ICONS[illustration] || IconCart;
 
   return (
-    <div className="w-full max-w-[880px] animate-rise-in">
-      <div className="grid overflow-hidden rounded-sm bg-white shadow-deep md:grid-cols-[360px_1fr]">
-        {/* Left brand panel - desktop only */}
-        <div className="relative hidden flex-col justify-between overflow-hidden bg-promo-band px-8 py-9 text-white md:flex">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-20 -left-14 h-52 w-52 rounded-full bg-white/[0.07]"
-          />
-
-          <div className="relative">
+    <div className="w-full max-w-[880px]">
+      <div className="grid overflow-hidden rounded border border-ink-200 bg-white md:grid-cols-[340px_1fr]">
+        <div className="hidden flex-col justify-between bg-accent-600 px-8 py-9 text-white md:flex">
+          <div>
             <Logo to={null} variant="light" tagline={false} />
-
-            <h2 className="mt-7 text-[26px] font-bold leading-tight">{heading}</h2>
-            {subheading && (
-              <p className="mt-3 text-sm leading-relaxed text-white/75">{subheading}</p>
-            )}
+            <h2 className="mt-7 text-2xl font-bold leading-tight">{heading}</h2>
+            {subheading && <p className="mt-3 text-sm leading-relaxed text-accent-100">{subheading}</p>}
 
             {bullets.length > 0 && (
               <ul className="mt-6 space-y-3">
                 {bullets.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-sm text-white/85">
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/20">
+                  <li key={item} className="flex items-start gap-2.5 text-sm text-white">
+                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent-500">
                       <IconCheckSmall size={10} />
                     </span>
                     {item}
@@ -98,24 +67,23 @@ const AuthShell = ({
             )}
           </div>
 
-          <div className="relative mt-8 flex justify-center">
-            <div className="flex h-36 w-36 items-center justify-center rounded-full bg-white/10 text-white/80 ring-1 ring-inset ring-white/20">
-              <IconComponent size={56} />
+          <div className="my-8 flex justify-center">
+            <div className="flex h-28 w-28 items-center justify-center rounded-full border border-accent-400 bg-accent-500 text-white">
+              <Icon size={44} />
             </div>
           </div>
 
-          <p className="relative mt-8 flex items-center gap-2 text-2xs text-white/60">
+          <p className="flex items-center gap-2 text-2xs text-accent-100">
             <IconLockSmall size={13} />
-            Your details are sent over a secure, encrypted connection.
+            Details are sent over an encrypted connection.
           </p>
         </div>
 
-        {/* Right form panel */}
         <div className="flex flex-col">
-          <div className="bg-promo-band px-7 py-6 text-white md:hidden">
+          <div className="bg-accent-600 px-7 py-6 text-white md:hidden">
             <Logo to={null} variant="light" tagline={false} />
             <h2 className="mt-4 text-xl font-bold leading-tight">{heading}</h2>
-            {subheading && <p className="mt-1.5 text-sm text-white/75">{subheading}</p>}
+            {subheading && <p className="mt-1.5 text-sm text-accent-100">{subheading}</p>}
           </div>
 
           <div className="flex-1 px-7 py-8 sm:px-10">
@@ -125,13 +93,11 @@ const AuthShell = ({
 
           {footer && (
             <div className="border-t border-ink-100 px-7 py-5 text-center sm:px-10">
-              <p className="text-sm font-semibold text-accent-500">{footer}</p>
+              <p className="text-sm font-semibold text-accent-600">{footer}</p>
             </div>
           )}
         </div>
       </div>
     </div>
   );
-};
-
-export default AuthShell;
+}

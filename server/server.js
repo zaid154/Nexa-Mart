@@ -1,4 +1,4 @@
-import "./config/envConfig.js";
+import "./config/env.js";
 
 import express from "express";
 import cors from "cors";
@@ -8,21 +8,21 @@ import compression from "compression";
 import rateLimit from "express-rate-limit";
 import mongoSanitize from "express-mongo-sanitize";
 
-import { connectDB } from "./config/dbConfig.js";
-import { validateEnv } from "./config/validateEnvConfig.js";
-import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
+import { connectDB } from "./config/db.js";
+import { validateEnv } from "./config/validateEnv.js";
+import { notFound, errorHandler } from "./middleware/error.js";
 
-import authRoutes from "./routes/authRoutes.js";
-import productRoutes from "./routes/productRoutes.js";
-import cartRoutes from "./routes/cartRoutes.js";
-import wishlistRoutes from "./routes/wishlistRoutes.js";
-import reviewRoutes from "./routes/reviewRoutes.js";
-import orderRoutes from "./routes/orderRoutes.js";
-import paymentRoutes from "./routes/paymentRoutes.js";
-import couponRoutes from "./routes/couponRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import settingsRoutes from "./routes/settingsRoutes.js";
-import pageRoutes, { adminPageRouter } from "./routes/pageRoutes.js";
+import authRoutes from "./routes/auth.js";
+import productRoutes from "./routes/product.js";
+import cartRoutes from "./routes/cart.js";
+import wishlistRoutes from "./routes/wishlist.js";
+import reviewRoutes from "./routes/review.js";
+import orderRoutes from "./routes/order.js";
+import paymentRoutes from "./routes/payment.js";
+import couponRoutes from "./routes/coupon.js";
+import adminRoutes from "./routes/admin.js";
+import settingsRoutes from "./routes/settings.js";
+import pageRoutes, { adminPageRouter } from "./routes/page.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 const HOST = "0.0.0.0";

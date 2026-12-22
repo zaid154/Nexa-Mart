@@ -5,7 +5,7 @@
 // cancellation looked exactly like a dispatch. One component now, with the dot
 // coloured from the shared status tone.
 
-import { formatDateTime, statusDotClass, statusLabel } from "../utils/formatUtils.js";
+import { formatDateTime, statusDotClass, statusLabel } from "../utils/format.js";
 
 const TrackingHistory = ({ history = [], emptyMessage = "No tracking updates yet." }) => {
   if (history.length === 0) {

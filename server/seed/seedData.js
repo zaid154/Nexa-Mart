@@ -15,20 +15,18 @@
 //    processing, packed, shipped, out_for_delivery, delivered, cancelled,
 //    return_requested) with matching trackingHistory entries.
 
-import User from "../models/userModel.js";
-import Product from "../models/productModel.js";
-import Review from "../models/reviewModel.js";
-import Order from "../models/orderModel.js";
-import Coupon from "../models/couponModel.js";
-import { catalogue, variantsByProduct } from "./catalogueData.js";
-import { generateVariantSku } from "../utils/skuUtils.js";
+import User from "../models/user.js";
+import Product from "../models/product.js";
+import Review from "../models/review.js";
+import Order from "../models/order.js";
+import Coupon from "../models/coupon.js";
+import { catalogue, variantsByProduct } from "./catalogue.js";
+import { generateVariantSku } from "../utils/sku.js";
 
 
 
-// ─────────────────────────────────────────────────────────────────────────
 // Users (1 admin + 6 real customers, each with a real address so orders
 // and reviews have believable owners)
-// ─────────────────────────────────────────────────────────────────────────
 
 const customerSeed = [
   {
@@ -193,9 +191,7 @@ const buildCoupons = () => {
   ];
 };
 
-// ─────────────────────────────────────────────────────────────────────────
 // Products
-// ─────────────────────────────────────────────────────────────────────────
 
 // The catalogue itself lives in catalogue.js — each product carries its own
 // images, specs, highlights and attributes there.
@@ -207,11 +203,9 @@ const makeSku = (brand, name, i) => {
   return `${brandCode}-${nameCode}-${String(i + 1).padStart(3, "0")}`;
 };
 
-// ─────────────────────────────────────────────────────────────────────────
 // Review content pools — realistic Indian-e-commerce-style comments.
 // A 5-review-max cap per product keeps things inside the unique
 // (product, user) index while still giving every product real feedback.
-// ─────────────────────────────────────────────────────────────────────────
 
 const FIVE_STAR = [
   "Bilkul paisa vasool! {product} use kar rahi hoon 3 hafte se aur build quality, performance sab kuch top notch hai.",
@@ -259,9 +253,7 @@ const shuffle = (arr) => {
   return copy;
 };
 
-// ─────────────────────────────────────────────────────────────────────────
 // Order helpers
-// ─────────────────────────────────────────────────────────────────────────
 
 const STATUS_SEQUENCE = [
   "pending",
@@ -410,9 +402,7 @@ const buildOrder = ({ user, itemsSpec, status, paymentMethod, couponCode, discou
   return order;
 };
 
-// ─────────────────────────────────────────────────────────────────────────
 // Main seed function
-// ─────────────────────────────────────────────────────────────────────────
 
 export const seedDatabase = async ({ clear = true } = {}) => {
   if (clear) {
@@ -424,7 +414,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     await Coupon.deleteMany({});
   }
 
-  // ── 1. Users ────────────────────────────────────────────────
+  // 1. Users
   console.log("Creating users...");
   await User.create({
     name: "Mohd Zaid",
@@ -476,7 +466,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     customers.push(user);
   }
 
-  // ── 2. Products ───────────────────────────────────────────────
+  // 2. Products
   // Photos are shipped with the frontend (public/images/products/…), so there
   // is nothing to reach over the network and nothing that can rot.
   console.log("Creating products...");
@@ -511,7 +501,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     createdProducts.push(product);
   }
 
-  // ── 3. Coupons ─────────────────────────────────────────────
+  // 3. Coupons
   console.log("Creating coupons...");
   const createdCoupons = {};
   for (const c of buildCoupons()) {
@@ -519,7 +509,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     createdCoupons[coupon.code] = coupon;
   }
 
-  // ── 4. Reviews (real Review docs -> product rating recalculated
+  // 4. Reviews (real Review docs -> product rating recalculated
   //      automatically by the model's own post-save hook) ───────
   console.log("Creating reviews...");
   let reviewCount = 0;
@@ -543,7 +533,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     }
   }
 
-  // ── 5. Orders (varied statuses, payment methods, coupons) ─────
+  // 5. Orders (varied statuses, payment methods, coupons)
   console.log("Creating orders...");
   const byName = (name) => createdProducts.find((p) => p.name === name);
 
@@ -654,7 +644,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     }
   }
 
-  // ── Summary ─────────────────────────────────────────────────
+  // Summary
   const featured = products.filter((p) => p.isFeatured).length;
   console.log("\nSeed complete!");
   console.log("  Super Admin login: zaidm1323@gmail.com / Zaid@9999201255");

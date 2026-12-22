@@ -77,8 +77,8 @@ const Rule = ({ ok, children }) => (
   >
     <span
       className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${
-        ok ? "bg-success text-white" : "bg-ink-200 text-transparent"
-      }`}
+ ok ? "bg-success text-white" : "bg-ink-200 text-transparent"
+ }`}
     >
       <IconCheckSmall size={9} />
     </span>
@@ -123,8 +123,8 @@ export const PasswordField = ({ label, error, value = "", strength = false, ...r
                 <span
                   key={i}
                   className={`h-1 flex-1 rounded-full transition-colors ${
-                    i < score ? level.bar : "bg-ink-200"
-                  }`}
+ i < score ? level.bar : "bg-ink-200"
+ }`}
                 />
               ))}
             </div>
@@ -248,7 +248,7 @@ export const CodeInput = ({ value = "", onChange, length = 6, error, autoFocus =
               autoFocus={autoFocus && i === 0}
               aria-label={`Digit ${i + 1}`}
               aria-invalid={!!error}
-              className={`h-14 w-full rounded-sm border text-center text-xl font-bold text-ink-900 transition-colors focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 ${tone}`}
+              className={`h-14 w-full rounded-sm border text-center text-xl font-bold text-ink-900 transition-colors focus:border-accent-500 focus:outline-none focus:ring-2 ${tone}`}
             />
           );
         })}
