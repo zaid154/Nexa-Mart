@@ -1,13 +1,9 @@
-// JWT authentication and role authorization middleware.
-
 import jwt from "jsonwebtoken";
 import asyncHandler from "express-async-handler";
 import User from "../models/user.js";
 
-// Verify Bearer JWT token and attach active user to request
 export const protect = asyncHandler(async (req, res, next) => {
   const authHeader = req.headers.authorization;
-
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     res.status(401);
     throw new Error("Not authorized, no token");
@@ -28,7 +24,6 @@ export const protect = asyncHandler(async (req, res, next) => {
     res.status(401);
     throw new Error("Not authorized, user not found");
   }
-
   if (user.status === "suspended") {
     res.status(403);
     throw new Error("Account suspended");
@@ -38,12 +33,8 @@ export const protect = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// Restrict access to admin accounts
 export const admin = (req, res, next) => {
-  if (req.user && req.user.role === "admin") {
-    next();
-  } else {
-    res.status(403);
-    throw new Error("Not authorized as admin");
-  }
+  if (req.user && req.user.role === "admin") return next();
+  res.status(403);
+  throw new Error("Not authorized as admin");
 };

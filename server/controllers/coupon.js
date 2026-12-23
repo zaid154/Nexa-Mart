@@ -8,25 +8,18 @@ import User from "../models/user.js";
 import { validateCoupon, normalizeCode } from "../utils/coupon.js";
 import { logActivity } from "../utils/logger.js";
 
-// Hide the heavy per-user usage list when returning coupons to the admin UI.
+const throwHttpError = (res, statusCode, message) => {
+  res.status(statusCode);
+  throw new Error(message);
+};
+
+const toNullableNumber = (value) => (value === "" || value == null ? null : Number(value));
+
+// Hides the per-user usage list (usedBy) when returning coupons to the admin UI.
 const couponToView = (coupon) => {
   const obj = coupon.toObject ? coupon.toObject() : coupon;
-  return {
-    _id: obj._id,
-    code: obj.code,
-    description: obj.description,
-    type: obj.type,
-    value: obj.value,
-    minOrderAmount: obj.minOrderAmount,
-    maxDiscount: obj.maxDiscount,
-    usageLimit: obj.usageLimit,
-    usedCount: obj.usedCount,
-    perUserLimit: obj.perUserLimit,
-    startsAt: obj.startsAt,
-    expiresAt: obj.expiresAt,
-    isActive: obj.isActive,
-    createdAt: obj.createdAt,
-  };
+  const { usedBy, __v, ...publicFields } = obj;
+  return publicFields;
 };
 
 // POST /api/coupons/validate  - preview a coupon's discount for the current cart.
@@ -83,23 +76,13 @@ export const createCoupon = asyncHandler(async (req, res) => {
   } = req.body;
 
   const normalized = normalizeCode(code);
-  if (!normalized) {
-    res.status(400);
-    throw new Error("Coupon code is required");
-  }
-
-  // Percent coupons cannot be more than 100%.
+  if (!normalized) throwHttpError(res, 400, "Coupon code is required");
   if (type === "percent" && Number(value) > 100) {
-    res.status(400);
-    throw new Error("Percent discount cannot be more than 100");
+    throwHttpError(res, 400, "Percent discount cannot be more than 100");
   }
 
-  // Do not allow two coupons with the same code.
   const exists = await Coupon.findOne({ code: normalized });
-  if (exists) {
-    res.status(400);
-    throw new Error("A coupon with this code already exists");
-  }
+  if (exists) throwHttpError(res, 400, "A coupon with this code already exists");
 
   const coupon = await Coupon.create({
     code: normalized,
@@ -108,8 +91,8 @@ export const createCoupon = asyncHandler(async (req, res) => {
     value: Number(value) || 0,
     minOrderAmount: Number(minOrderAmount) || 0,
     maxDiscount: Number(maxDiscount) || 0,
-    usageLimit: usageLimit === "" || usageLimit == null ? null : Number(usageLimit),
-    perUserLimit: perUserLimit === "" || perUserLimit == null ? null : Number(perUserLimit),
+    usageLimit: toNullableNumber(usageLimit),
+    perUserLimit: toNullableNumber(perUserLimit),
     startsAt: startsAt || undefined,
     expiresAt: expiresAt || undefined,
     isActive: isActive !== false,
@@ -129,63 +112,32 @@ export const createCoupon = asyncHandler(async (req, res) => {
 // PUT /api/coupons/:id  - update a coupon (admin).
 export const updateCoupon = asyncHandler(async (req, res) => {
   const coupon = await Coupon.findById(req.params.id);
-  if (!coupon) {
-    res.status(404);
-    throw new Error("Coupon not found");
-  }
+  if (!coupon) throwHttpError(res, 404, "Coupon not found");
 
   const fields = req.body;
 
-  // The code, if changed, must stay unique.
   if (fields.code !== undefined) {
     const normalized = normalizeCode(fields.code);
     if (normalized !== coupon.code) {
       const exists = await Coupon.findOne({ code: normalized });
-      if (exists) {
-        res.status(400);
-        throw new Error("A coupon with this code already exists");
-      }
+      if (exists) throwHttpError(res, 400, "A coupon with this code already exists");
     }
     coupon.code = normalized;
   }
 
-  if (fields.description !== undefined) {
-    coupon.description = fields.description;
-  }
-  if (fields.type !== undefined) {
-    coupon.type = fields.type;
-  }
-  if (fields.value !== undefined) {
-    coupon.value = Number(fields.value);
-  }
-  if (fields.minOrderAmount !== undefined) {
-    coupon.minOrderAmount = Number(fields.minOrderAmount);
-  }
-  if (fields.maxDiscount !== undefined) {
-    coupon.maxDiscount = Number(fields.maxDiscount);
-  }
-  if (fields.usageLimit !== undefined) {
-    coupon.usageLimit =
-      fields.usageLimit === "" || fields.usageLimit == null ? null : Number(fields.usageLimit);
-  }
-  if (fields.perUserLimit !== undefined) {
-    coupon.perUserLimit =
-      fields.perUserLimit === "" || fields.perUserLimit == null ? null : Number(fields.perUserLimit);
-  }
-  if (fields.startsAt !== undefined) {
-    coupon.startsAt = fields.startsAt || undefined;
-  }
-  if (fields.expiresAt !== undefined) {
-    coupon.expiresAt = fields.expiresAt || undefined;
-  }
-  if (fields.isActive !== undefined) {
-    coupon.isActive = fields.isActive;
-  }
+  if (fields.description !== undefined) coupon.description = fields.description;
+  if (fields.type !== undefined) coupon.type = fields.type;
+  if (fields.value !== undefined) coupon.value = Number(fields.value);
+  if (fields.minOrderAmount !== undefined) coupon.minOrderAmount = Number(fields.minOrderAmount);
+  if (fields.maxDiscount !== undefined) coupon.maxDiscount = Number(fields.maxDiscount);
+  if (fields.usageLimit !== undefined) coupon.usageLimit = toNullableNumber(fields.usageLimit);
+  if (fields.perUserLimit !== undefined) coupon.perUserLimit = toNullableNumber(fields.perUserLimit);
+  if (fields.startsAt !== undefined) coupon.startsAt = fields.startsAt || undefined;
+  if (fields.expiresAt !== undefined) coupon.expiresAt = fields.expiresAt || undefined;
+  if (fields.isActive !== undefined) coupon.isActive = fields.isActive;
 
-  // Guard against an invalid percent value.
   if (coupon.type === "percent" && coupon.value > 100) {
-    res.status(400);
-    throw new Error("Percent discount cannot be more than 100");
+    throwHttpError(res, 400, "Percent discount cannot be more than 100");
   }
 
   await coupon.save();
@@ -204,10 +156,7 @@ export const updateCoupon = asyncHandler(async (req, res) => {
 // DELETE /api/coupons/:id  - delete a coupon (admin).
 export const deleteCoupon = asyncHandler(async (req, res) => {
   const coupon = await Coupon.findById(req.params.id);
-  if (!coupon) {
-    res.status(404);
-    throw new Error("Coupon not found");
-  }
+  if (!coupon) throwHttpError(res, 404, "Coupon not found");
 
   await coupon.deleteOne();
 

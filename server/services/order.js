@@ -33,10 +33,12 @@ const ALLOWED_TRANSITIONS = {
 
 const CANCELLABLE_STATUSES = ["pending", "confirmed", "processing", "packed"];
 
+// Checks whether an order can legally move from `from` status to `to` status.
 export const canTransition = (from, to) => (ALLOWED_TRANSITIONS[from] || []).includes(to);
 export const canCancel = (status) => CANCELLABLE_STATUSES.includes(status);
 export const canReturn = (status) => status === "delivered";
 
+// Allows empty URLs or valid http/https courier tracking links only (blocks javascript: etc.).
 export const isValidTrackingUrl = (url) => {
   if (!url) return true;
   try {
@@ -47,6 +49,7 @@ export const isValidTrackingUrl = (url) => {
   }
 };
 
+// Keeps product.status ("active" vs "out_of_stock") in sync with countInStock.
 const syncStockStatus = (product, opts) => {
   if (product.countInStock <= 0 && product.status === "active") {
     return Product.updateOne({ _id: product._id, countInStock: { $lte: 0 }, status: "active" }, { $set: { status: "out_of_stock", isActive: false } }, opts);
@@ -57,40 +60,64 @@ const syncStockStatus = (product, opts) => {
   return null;
 };
 
-// Uses conditional $gte decrement per item and compensates prior items on failure.
-export const adjustStock = async (order, direction, session = null) => {
-  const isReduce = direction === "reduce";
-  if (isReduce ? order.stockReduced : !order.stockReduced) return;
+// Atomically increments/decrements a single product's stock (enforcing countInStock >= qty when reducing).
+const updateItemStock = async (productId, delta, requireStock, opts, writeOpts) => {
+  const filter = requireStock
+    ? { _id: productId, isDeleted: { $ne: true }, countInStock: { $gte: Math.abs(delta) } }
+    : { _id: productId };
 
-  const opts = session ? { new: true, session } : { new: true };
-  const writeOpts = session ? { session } : {};
-  const done = [];
+  const updated = await Product.findOneAndUpdate(filter, { $inc: { countInStock: delta } }, opts);
+  if (updated) await syncStockStatus(updated, writeOpts);
+  return updated;
+};
+
+const rollbackStock = async (doneItems, opts, writeOpts) => {
+  for (const prev of doneItems) {
+    await updateItemStock(prev.product, prev.qty, false, opts, writeOpts);
+  }
+};
+
+// Uses conditional $gte decrement per item and rolls back prior items on failure.
+export const adjustStock = async (order, direction, session = null) => {
+  const isReducing = direction === "reduce";
+
+  // Skip if stock is already in the requested state.
+  if (isReducing && order.stockReduced) return;
+  if (!isReducing && !order.stockReduced) return;
+
+  const findOptions = session ? { new: true, session } : { new: true };
+  const writeOptions = session ? { session } : {};
+  const updatedItems = [];
 
   try {
     for (const item of order.items) {
-      const qty = Number(item.quantity);
-      const filter = isReduce
-        ? { _id: item.product, isDeleted: { $ne: true }, countInStock: { $gte: qty } }
-        : { _id: item.product };
-      const updated = await Product.findOneAndUpdate(filter, { $inc: { countInStock: isReduce ? -qty : qty } }, opts);
+      const quantity = Number(item.quantity);
+      const stockChange = isReducing ? -quantity : quantity;
 
-      if (isReduce && !updated) {
-        const err = new Error(`Insufficient stock for "${item.name}"`);
-        err.statusCode = 400;
-        throw err;
+      const updatedProduct = await updateItemStock(
+        item.product,
+        stockChange,
+        isReducing,
+        findOptions,
+        writeOptions
+      );
+
+      if (isReducing && !updatedProduct) {
+        const error = new Error(`Insufficient stock for "${item.name}"`);
+        error.statusCode = 400;
+        throw error;
       }
-      if (isReduce) done.push({ product: item.product, qty });
-      if (updated) await syncStockStatus(updated, writeOpts);
+
+      if (isReducing) {
+        updatedItems.push({ product: item.product, qty: quantity });
+      }
     }
-  } catch (err) {
-    for (const prev of done) {
-      const restored = await Product.findOneAndUpdate({ _id: prev.product }, { $inc: { countInStock: prev.qty } }, opts);
-      if (restored) await syncStockStatus(restored, writeOpts);
-    }
-    throw err;
+  } catch (error) {
+    await rollbackStock(updatedItems, findOptions, writeOptions);
+    throw error;
   }
 
-  order.stockReduced = isReduce;
+  order.stockReduced = isReducing;
 };
 
 export const buildReturnImageUrls = (req, order) => {

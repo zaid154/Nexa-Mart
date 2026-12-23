@@ -6,14 +6,19 @@ const BREVO_SENDERS_URL = "https://api.brevo.com/v3/senders";
 const SMTP_TIMEOUT_MS = 10000;
 const BREVO_TIMEOUT_MS = 10000;
 const DEFAULT_BREVO_SENDER = "zaidm1323@gmail.com";
+const CLOUD_ENV_VARS = ["RENDER", "RENDER_SERVICE_ID", "HEROKU", "DYNO", "RAILWAY_ENVIRONMENT", "FLY_APP_NAME", "VERCEL"];
 
-let cachedBrevoSender = null; // { apiKey, email, expiresAt }
+let cachedBrevoSender = null;
 
-const renderTemplate = (template = "", vars = {}) =>
-  Object.entries(vars).reduce(
-    (html, [key, val]) => html.replace(new RegExp(`{{${key}}}`, "g"), val ?? ""),
-    template
-  );
+const isCloudHosted = () => CLOUD_ENV_VARS.some((envVar) => Boolean(process.env[envVar]));
+
+const renderTemplate = (template = "", vars = {}) => {
+  let html = template;
+  for (const [key, value] of Object.entries(vars)) {
+    html = html.replaceAll(`{{${key}}}`, value ?? "");
+  }
+  return html;
+};
 
 const stripHtml = (html = "") =>
   String(html)
@@ -40,66 +45,49 @@ const getEmailConfig = async () => {
   };
 };
 
-/**
- * Resolve a verified sender email registered in the Brevo account.
- * Using an unverified address (such as an SMTP-only Gmail alias) makes Brevo
- * accept the HTTP request (201) and then silently drop delivery.
- */
-const resolveBrevoSender = async (cfg) => {
-  if (cfg.brevoSender) {
-    return cfg.brevoSender;
-  }
+// Resolves a verified Brevo sender email (cached for 30 min) so Brevo does not silently drop mail.
+const resolveBrevoSender = async (config) => {
+  if (config.brevoSender) return config.brevoSender;
 
   const now = Date.now();
-  if (
-    cachedBrevoSender &&
-    cachedBrevoSender.apiKey === cfg.brevoKey &&
-    cachedBrevoSender.expiresAt > now
-  ) {
+  if (cachedBrevoSender && cachedBrevoSender.apiKey === config.brevoKey && cachedBrevoSender.expiresAt > now) {
     return cachedBrevoSender.email;
   }
 
+  const fallbackSender = (process.env.ADMIN_EMAIL || DEFAULT_BREVO_SENDER).trim();
+
   try {
     const res = await fetch(BREVO_SENDERS_URL, {
-      headers: { accept: "application/json", "api-key": cfg.brevoKey },
+      headers: { accept: "application/json", "api-key": config.brevoKey },
       signal: AbortSignal.timeout(4000),
     });
+    if (!res.ok) return fallbackSender;
 
-    if (res.ok) {
-      const data = await res.json().catch(() => ({}));
-      const activeSenders = (data?.senders || []).filter((s) => s.active && s.email);
-      const preferred =
-        activeSenders.find((s) => !s.email.toLowerCase().endsWith("@gmail.com")) ||
-        activeSenders[0];
+    const data = await res.json().catch(() => ({}));
+    const activeSenders = (data?.senders || []).filter((s) => s.active && s.email);
+    const preferred = activeSenders.find((s) => !s.email.toLowerCase().endsWith("@gmail.com")) || activeSenders[0];
+    if (!preferred?.email) return fallbackSender;
 
-      if (preferred?.email) {
-        const resolved = preferred.email.trim();
-        cachedBrevoSender = {
-          apiKey: cfg.brevoKey,
-          email: resolved,
-          expiresAt: now + 30 * 60 * 1000,
-        };
-        return resolved;
-      }
-    }
+    const resolved = preferred.email.trim();
+    cachedBrevoSender = { apiKey: config.brevoKey, email: resolved, expiresAt: now + 30 * 60 * 1000 };
+    return resolved;
   } catch (err) {
     console.warn("[email] Could not query Brevo /v3/senders:", err.message);
+    return fallbackSender;
   }
-
-  return (process.env.ADMIN_EMAIL || DEFAULT_BREVO_SENDER).trim();
 };
 
-const sendViaBrevo = async (cfg, { to, subject, text, html }) => {
-  const senderEmail = await resolveBrevoSender(cfg);
+const sendViaBrevo = async (config, { to, subject, text, html }) => {
+  const senderEmail = await resolveBrevoSender(config);
   const res = await fetch(BREVO_API_URL, {
     method: "POST",
     headers: {
       accept: "application/json",
-      "api-key": cfg.brevoKey,
+      "api-key": config.brevoKey,
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      sender: { name: cfg.siteName || "NexaMart", email: senderEmail },
+      sender: { name: config.siteName || "NexaMart", email: senderEmail },
       to: [{ email: to.trim() }],
       subject,
       textContent: text || stripHtml(html),
@@ -118,81 +106,52 @@ const sendViaBrevo = async (cfg, { to, subject, text, html }) => {
   console.log(`[email] Delivered via Brevo API to ${to} (from: ${senderEmail}, id: ${data?.messageId || "ok"})`);
 };
 
-const createTransport = async (existingCfg = null) => {
-  const cfg = existingCfg || (await getEmailConfig());
-  if (!cfg.host || !cfg.user || !cfg.pass) {
-    throw new Error("SMTP is not configured in .env or Settings.");
-  }
-
+const createSmtpTransport = (config) => {
   const isGmail =
-    cfg.host === "smtp.gmail.com" ||
-    (cfg.user && cfg.user.toLowerCase().endsWith("@gmail.com"));
+    config.host === "smtp.gmail.com" || (config.user && config.user.toLowerCase().endsWith("@gmail.com"));
 
-  if (isGmail) {
-    return nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: cfg.user, pass: cfg.pass },
-      connectionTimeout: SMTP_TIMEOUT_MS,
-      greetingTimeout: SMTP_TIMEOUT_MS,
-      socketTimeout: 15000,
-    });
-  }
-
-  return nodemailer.createTransport({
-    host: cfg.host,
-    port: cfg.port,
-    secure: cfg.secure,
-    auth: { user: cfg.user, pass: cfg.pass },
+  const baseOptions = {
+    auth: { user: config.user, pass: config.pass },
     connectionTimeout: SMTP_TIMEOUT_MS,
     greetingTimeout: SMTP_TIMEOUT_MS,
     socketTimeout: 15000,
-  });
+  };
+
+  if (isGmail) return nodemailer.createTransport({ service: "gmail", ...baseOptions });
+  return nodemailer.createTransport({ host: config.host, port: config.port, secure: config.secure, ...baseOptions });
 };
 
-export const sendMail = async ({ to, subject, text, html }) => {
-  const cfg = await getEmailConfig();
-  const isCloudHosted = Boolean(
-    process.env.RENDER ||
-      process.env.RENDER_SERVICE_ID ||
-      process.env.HEROKU ||
-      process.env.DYNO ||
-      process.env.RAILWAY_ENVIRONMENT ||
-      process.env.FLY_APP_NAME ||
-      process.env.VERCEL
-  );
+const sendViaSmtp = async (config, { to, subject, text, html }) => {
+  const transport = createSmtpTransport(config);
+  const info = await transport.sendMail({
+    from: config.from || `${config.siteName || "NexaMart"} <${config.user}>`,
+    to: to.trim(),
+    subject,
+    text: text || stripHtml(html),
+    html,
+  });
+  console.log(`[email] Delivered via SMTP to ${to} (${info.messageId})`);
+};
 
-  // Cloud free tiers (including Render) block outbound SMTP ports 465/587, so try
-  // Brevo's HTTPS API first there instead of waiting 10s+ on a dead SMTP socket.
-  const channels = isCloudHosted ? ["brevo", "smtp"] : ["smtp", "brevo"];
+// Sends email using Brevo first on cloud hosts (where SMTP ports are often blocked), with SMTP fallback.
+export const sendMail = async (mail) => {
+  const config = await getEmailConfig();
+  const channels = isCloudHosted() ? ["brevo", "smtp"] : ["smtp", "brevo"];
   const errors = [];
 
   for (const channel of channels) {
-    if (channel === "brevo" && cfg.brevoKey) {
-      try {
-        await sendViaBrevo(cfg, { to, subject, text, html });
-        return;
-      } catch (err) {
-        console.error(`[email] Brevo API failed for ${to}:`, err.message);
-        errors.push(`Brevo (${err.message})`);
-      }
-    }
+    const canUseBrevo = channel === "brevo" && config.brevoKey;
+    const canUseSmtp = channel === "smtp" && config.host && config.user && config.pass;
+    if (!canUseBrevo && !canUseSmtp) continue;
 
-    if (channel === "smtp" && cfg.host && cfg.user && cfg.pass) {
-      try {
-        const transport = await createTransport(cfg);
-        const info = await transport.sendMail({
-          from: cfg.from || `${cfg.siteName || "NexaMart"} <${cfg.user}>`,
-          to: to.trim(),
-          subject,
-          text: text || stripHtml(html),
-          html,
-        });
-        console.log(`[email] Delivered via SMTP to ${to} (${info.messageId})`);
-        return;
-      } catch (err) {
-        console.error(`[email] SMTP failed for ${to}:`, err.message);
-        errors.push(`SMTP (${err.message})`);
-      }
+    try {
+      if (canUseBrevo) await sendViaBrevo(config, mail);
+      else await sendViaSmtp(config, mail);
+      return;
+    } catch (err) {
+      const label = canUseBrevo ? "Brevo" : "SMTP";
+      console.error(`[email] ${label} failed for ${mail.to}:`, err.message);
+      errors.push(`${label} (${err.message})`);
     }
   }
 
@@ -204,14 +163,15 @@ export const sendMail = async ({ to, subject, text, html }) => {
 };
 
 export const sendOtpEmail = async ({ to, name, otp, purpose = "verify" }) => {
-  const cfg = await getEmailConfig();
+  const config = await getEmailConfig();
   const isReset = purpose === "reset";
-  const template = isReset ? cfg.templates.resetPassword : cfg.templates.otp;
-  const subject = `${cfg.siteName} \u2014 ${isReset ? "Password reset code" : "Verify your email"}`;
-  const html = renderTemplate(template, { name: name || "there", otp, expiry: cfg.otpExpiryMin });
+  const template = isReset ? config.templates.resetPassword : config.templates.otp;
+  const subject = `${config.siteName} — ${isReset ? "Password reset code" : "Verify your email"}`;
+  const html = renderTemplate(template, { name: name || "there", otp, expiry: config.otpExpiryMin });
   const text = isReset
-    ? `Hi ${name || "there"}, use this code to reset your ${cfg.siteName} password: ${otp}. It expires in ${cfg.otpExpiryMin} minutes.`
-    : `Hi ${name || "there"}, your ${cfg.siteName} verification code is: ${otp}. It expires in ${cfg.otpExpiryMin} minutes.`;
+    ? `Hi ${name || "there"}, use this code to reset your ${config.siteName} password: ${otp}. It expires in ${config.otpExpiryMin} minutes.`
+    : `Hi ${name || "there"}, your ${config.siteName} verification code is: ${otp}. It expires in ${config.otpExpiryMin} minutes.`;
+
   await sendMail({ to, subject, text, html });
 };
 

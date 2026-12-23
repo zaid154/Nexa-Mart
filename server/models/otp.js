@@ -1,4 +1,4 @@
-// One-time password (OTP) schema with bcrypt hashing and TTL expiration.
+// One-time password (OTP) schema with bcrypt hashing and auto-expiry (TTL index).
 
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
@@ -14,11 +14,10 @@ const otpSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// TTL expiration and lookup indexes
 otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 otpSchema.index({ email: 1, purpose: 1 });
 
-// Hash code and replace any existing OTP for email and purpose
+// Hashes the OTP and replaces any old OTP for the same email + purpose.
 otpSchema.statics.createOtp = async function (email, code, purpose, expiresMin) {
   const normalizedEmail = String(email).toLowerCase().trim();
   const codeHash = await bcrypt.hash(code, 10);
@@ -32,25 +31,16 @@ otpSchema.statics.createOtp = async function (email, code, purpose, expiresMin) 
   });
 };
 
-// Verify submitted OTP code against hash and enforce attempt limits
+// Checks expiry, max attempts (5), and compares the entered code with codeHash.
 otpSchema.methods.verifyCode = async function (code) {
-  if (this.expiresAt < new Date()) {
-    return { ok: false, reason: "expired" };
-  }
-
-  if (this.attempts >= 5) {
-    return { ok: false, reason: "max_attempts" };
-  }
+  if (this.expiresAt < new Date()) return { ok: false, reason: "expired" };
+  if (this.attempts >= 5) return { ok: false, reason: "max_attempts" };
 
   this.attempts += 1;
   await this.save();
 
-  const match = await bcrypt.compare(code, this.codeHash);
-  if (match) {
-    return { ok: true };
-  } else {
-    return { ok: false, reason: "invalid" };
-  }
+  const isMatch = await bcrypt.compare(code, this.codeHash);
+  return isMatch ? { ok: true } : { ok: false, reason: "invalid" };
 };
 
 const Otp = mongoose.model("Otp", otpSchema);

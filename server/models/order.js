@@ -1,62 +1,24 @@
 import "./product.js";
-// Order schema and lifecycle subdocuments.
-
 import mongoose from "mongoose";
+import { ORDER_STATUSES, REFUND_STATUSES } from "../services/order.js";
 
-// Order item subdocument snapshotting product state at purchase time
-const orderItemSchema = new mongoose.Schema(
-  {
-    product: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Product",
-      required: true,
-    },
-    name: { type: String, required: true },
-    price: { type: Number, required: true },
-    image: { type: String, default: "" },
-    quantity: { type: Number, required: true, min: 1 },
-  },
-  { _id: false }
-);
+const { ObjectId } = mongoose.Schema.Types;
 
-// Order status progression event
-const trackingEventSchema = new mongoose.Schema(
-  {
-    status: { type: String, required: true },
-    note: String,
-    timestamp: { type: Date, default: Date.now },
-  },
-  { _id: false }
-);
-
-// Return request attachment
-const returnImageSchema = new mongoose.Schema(
-  {
-    data: { type: Buffer, required: true },
-    contentType: { type: String, required: true },
-  },
-  { _id: true }
-);
-
-// Admin order note
-const adminNoteSchema = new mongoose.Schema(
-  {
-    note: { type: String, required: true },
-    author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    createdAt: { type: Date, default: Date.now },
-  },
-  { _id: true }
-);
-
-// Main order schema
 const orderSchema = new mongoose.Schema(
   {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-    items: [orderItemSchema],
+    user: { type: ObjectId, ref: "User", required: true },
+
+    items: [
+      {
+        _id: false,
+        product: { type: ObjectId, ref: "Product", required: true },
+        name: { type: String, required: true },
+        price: { type: Number, required: true },
+        image: { type: String, default: "" },
+        quantity: { type: Number, required: true, min: 1 },
+      },
+    ],
+
     shippingAddress: {
       fullName: String,
       phone: String,
@@ -67,6 +29,8 @@ const orderSchema = new mongoose.Schema(
       postalCode: String,
       country: { type: String, default: "India" },
     },
+
+    // Pricing
     itemsPrice: { type: Number, required: true, default: 0 },
     shippingPrice: { type: Number, required: true, default: 0 },
     taxPrice: { type: Number, required: true, default: 0 },
@@ -74,6 +38,7 @@ const orderSchema = new mongoose.Schema(
     couponCode: { type: String, default: "" },
     totalPrice: { type: Number, required: true, default: 0 },
 
+    // Payment
     paymentMethod: { type: String, enum: ["razorpay", "cod"], default: "razorpay" },
     isPaid: { type: Boolean, default: false },
     paidAt: Date,
@@ -84,54 +49,20 @@ const orderSchema = new mongoose.Schema(
       status: String,
     },
 
-    status: {
-      type: String,
-      enum: [
-        "pending",
-        "confirmed",
-        "processing",
-        "packed",
-        "shipped",
-        "out_for_delivery",
-        "delivered",
-        "cancelled",
-        "return_requested",
-        "return_approved",
-        "return_rejected",
-        "returned",
-      ],
-      default: "pending",
-    },
+    // Order Status & Tracking
+    status: { type: String, enum: ORDER_STATUSES, default: "pending" },
     stockReduced: { type: Boolean, default: false },
-    trackingHistory: [trackingEventSchema],
+    trackingHistory: [
+      {
+        _id: false,
+        status: { type: String, required: true },
+        note: String,
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     deliveredAt: Date,
 
-    returnInfo: {
-      reason: String,
-      description: String,
-      images: [returnImageSchema],
-      requestedAt: Date,
-      processedAt: Date,
-      adminNote: String,
-    },
-
-    refund: {
-      status: {
-        type: String,
-        enum: ["none", "pending", "initiated", "processing", "completed", "failed"],
-        default: "none",
-      },
-      amount: { type: Number, default: 0 },
-      reason: String,
-      transactionId: String,
-      notes: String,
-      initiatedAt: Date,
-      completedAt: Date,
-    },
-
-    adminNotes: [adminNoteSchema],
-
-    // Admin-managed courier shipment tracking details
+    // Courier Shipment
     shipment: {
       courierName: { type: String, trim: true, default: "" },
       trackingNumber: { type: String, trim: true, default: "" },
@@ -140,17 +71,41 @@ const orderSchema = new mongoose.Schema(
       shippedAt: Date,
     },
 
-    // Client idempotency key to prevent duplicate orders on retry
+    // Returns & Refunds
+    returnInfo: {
+      reason: String,
+      description: String,
+      images: [{ data: { type: Buffer, required: true }, contentType: { type: String, required: true } }],
+      requestedAt: Date,
+      processedAt: Date,
+      adminNote: String,
+    },
+    refund: {
+      status: { type: String, enum: REFUND_STATUSES, default: "none" },
+      amount: { type: Number, default: 0 },
+      reason: String,
+      transactionId: String,
+      notes: String,
+      initiatedAt: Date,
+      completedAt: Date,
+    },
+
+    adminNotes: [
+      {
+        note: { type: String, required: true },
+        author: { type: ObjectId, ref: "User", required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+
+    // Prevents duplicate orders on client retry.
     idempotencyKey: { type: String },
   },
   { timestamps: true }
 );
 
-// Query indexes
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
-
-// Unique idempotency key per user for non-null keys
 orderSchema.index(
   { user: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }

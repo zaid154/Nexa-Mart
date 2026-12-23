@@ -1,6 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 
-let configured = false;
+let isConfigured = false;
 
 export const isCloudinaryEnabled = () =>
   Boolean(
@@ -9,30 +9,29 @@ export const isCloudinaryEnabled = () =>
       process.env.CLOUDINARY_API_SECRET
   );
 
-const getCloudinary = () => {
-  if (!isCloudinaryEnabled()) return null;
-  if (!configured) {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
-    configured = true;
-  }
-  return cloudinary;
+const configureCloudinary = () => {
+  if (isConfigured) return;
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+  isConfigured = true;
 };
 
-export const uploadImageBuffer = async (
+// Streams a Multer memory buffer directly to Cloudinary (no temp disk file needed).
+export const uploadImageBuffer = (
   buffer,
   folder = `${process.env.CLOUDINARY_FOLDER || "Nexa Mart"}/products`
 ) => {
-  const cld = getCloudinary();
-  if (!cld) return null;
+  if (!isCloudinaryEnabled()) return Promise.resolve(null);
+  configureCloudinary();
+
   return new Promise((resolve, reject) => {
-    const stream = cld.uploader.upload_stream(
+    const uploadStream = cloudinary.uploader.upload_stream(
       { folder, resource_type: "image" },
       (err, result) => (err ? reject(err) : resolve(result))
     );
-    stream.end(buffer);
+    uploadStream.end(buffer);
   });
 };

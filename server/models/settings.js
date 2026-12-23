@@ -37,9 +37,7 @@ const settingsSchema = new mongoose.Schema(
       name: { type: String, default: "NexaMart Electronics Pvt Ltd" },
       address: { type: String, default: "" },
       gstin: { type: String, default: "" },
-      // Default GST percentage for invoice calculations
       gstRate: { type: Number, default: 18 },
-      // Authorised signatory image for invoices (data URL or URL)
       signature: { type: String, default: "" },
     },
     security: {
@@ -60,7 +58,6 @@ const settingsSchema = new mongoose.Schema(
       whatsapp: { type: String, default: "" },
       github: { type: String, default: "https://github.com/zaid154" },
     },
-    // Storefront promotional and layout content
     storefront: {
       productBenefits: {
         type: [String],
@@ -83,94 +80,41 @@ const settingsSchema = new mongoose.Schema(
       },
     },
 
-    // Commerce business rules
     commerce: {
       currency: { type: String, default: "INR" },
-      // Order subtotal tax rate percentage
       taxRatePercent: { type: Number, default: 18, min: 0, max: 100 },
-      // Standard shipping fee
       shippingFee: { type: Number, default: 99, min: 0 },
       freeShippingThreshold: { type: Number, default: 5000, min: 0 },
-      // Estimated delivery business day window
       deliveryDaysMin: { type: Number, default: 3, min: 0 },
       deliveryDaysMax: { type: Number, default: 5, min: 0 },
-      // EMI calculation tenure in months
       emiMonths: { type: Number, default: 12, min: 1 },
-      // Return policy eligibility window in days
       returnWindowDays: { type: Number, default: 7, min: 0 },
-      // Low inventory notification threshold
       lowStockThreshold: { type: Number, default: 10, min: 0 },
-      // Fulfillment seller display name
       sellerName: { type: String, default: "NexaMart Retail" },
-      // Checkout payment gateway toggles
       codEnabled: { type: Boolean, default: true },
       onlinePaymentEnabled: { type: Boolean, default: true },
-      // Minimum rating threshold for Assured badge
       assuredMinRating: { type: Number, default: 4, min: 0, max: 5 },
     },
 
-    // Homepage layout sections
     homepage: {
       categoryTiles: {
-        type: [
-          {
-            _id: false,
-            name: String,
-            link: String,
-            image: String,
-          },
-        ],
+        type: [{ _id: false, name: String, link: String, image: String }],
         default: () => DEFAULT_CATEGORY_TILES,
       },
       heroSlides: {
-        type: [
-          {
-            _id: false,
-            badge: String,
-            title: String,
-            price: String,
-            note: String,
-            image: String,
-            link: String,
-            theme: { type: String, default: "blue" },
-          },
-        ],
+        type: [{ _id: false, badge: String, title: String, price: String, note: String, image: String, link: String, theme: { type: String, default: "blue" } }],
         default: () => DEFAULT_HERO_SLIDES,
       },
       promoTiles: {
-        type: [
-          {
-            _id: false,
-            title: String,
-            subtitle: String,
-            image: String,
-            link: String,
-          },
-        ],
+        type: [{ _id: false, title: String, subtitle: String, image: String, link: String }],
         default: () => DEFAULT_PROMO_TILES,
       },
-      // Product collections configuration
       collections: {
-        type: [
-          {
-            _id: false,
-            title: String,
-            category: String,
-            sort: { type: String, default: "newest" },
-            featured: { type: Boolean, default: false },
-          },
-        ],
+        type: [{ _id: false, title: String, category: String, sort: { type: String, default: "newest" }, featured: { type: Boolean, default: false } }],
         default: () => DEFAULT_COLLECTIONS,
       },
       trustBadges: {
-        type: [
-          {
-            _id: false,
-            icon: { type: String, default: "star" },
-            title: String,
-            subtitle: String,
-          },
-        ],
+        type: [{ _id: false, icon: { type: String, default: "star" }, title: String, subtitle: String }],
         default: () => DEFAULT_TRUST_BADGES,
       },
       couponStrip: {
@@ -182,38 +126,20 @@ const settingsSchema = new mongoose.Schema(
       },
     },
 
-    // Product page promotional copy
     productPage: {
       offers: {
-        type: [
-          {
-            _id: false,
-            label: String,
-            text: String,
-          },
-        ],
+        type: [{ _id: false, label: String, text: String }],
         default: () => DEFAULT_PRODUCT_OFFERS,
       },
-      // Service highlight badges
       serviceBadges: {
-        type: [
-          {
-            _id: false,
-            icon: { type: String, default: "shield" },
-            text: String,
-          },
-        ],
+        type: [{ _id: false, icon: { type: String, default: "shield" }, text: String }],
         default: () => DEFAULT_SERVICE_BADGES,
       },
     },
 
-    // Storefront search configuration
     search: {
       popularSearches: { type: [String], default: () => DEFAULT_POPULAR_SEARCHES },
-      placeholder: {
-        type: String,
-        default: "Search for products, brands and more...",
-      },
+      placeholder: { type: String, default: "Search for products, brands and more..." },
     },
   },
   { timestamps: true }

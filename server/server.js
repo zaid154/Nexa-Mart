@@ -28,6 +28,7 @@ const HOST = "0.0.0.0";
 
 const app = express();
 
+// Trust first proxy (Render/Vercel) so rate-limiter and req.protocol work accurately behind HTTPS proxies.
 app.set("trust proxy", 1);
 app.use(compression());
 app.use(
@@ -63,6 +64,7 @@ app.use(
 );
 
 app.use(cookieParser());
+// Save raw request buffer (req.rawBody) so Razorpay webhook HMAC signatures can be verified against exact bytes.
 app.use(express.json({ limit: "10mb", verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));
 app.use(mongoSanitize());
@@ -109,9 +111,10 @@ app.use("/api/admin/pages", adminPageRouter);
 app.use("/api/admin", adminRoutes);
 
 // Redirect web root requests to frontend application
-const frontendUrl =
+const frontendUrl = (
   String(process.env.CLIENT_URL || "").split(",")[0].trim() ||
-  "https://nexamart-pro.vercel.app/";
+  "https://nexamart-pro.vercel.app"
+).replace(/\/+$/, "");
 
 app.use((req, res, next) => {
   const isApi = req.path === "/api" || req.path.startsWith("/api/");
@@ -126,13 +129,15 @@ app.use((req, res, next) => {
 app.use(notFound);
 app.use(errorHandler);
 
+let server;
+
 // Start server
 const start = async () => {
   try {
     const missing = ["MONGO_URI", "JWT_SECRET"].filter((k) => !process.env[k]?.trim());
     if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
     await connectDB();
-    app.listen(PORT, HOST, () => {
+    server = app.listen(PORT, HOST, () => {
       console.log(`NexaMart server running at http://${HOST}:${PORT}`);
     });
   } catch (err) {
@@ -141,11 +146,21 @@ const start = async () => {
   }
 };
 
+const shutdownOnFatal = (label, err) => {
+  console.error(`[SERVER] ${label}:`, err?.message || err);
+  if (server) {
+    server.close(() => process.exit(1));
+    setTimeout(() => process.exit(1), 5000).unref();
+  } else {
+    process.exit(1);
+  }
+};
+
 process.on("unhandledRejection", (reason) => {
-  console.error("[SERVER] Unhandled Rejection:", reason?.message || reason);
+  shutdownOnFatal("Unhandled Rejection", reason);
 });
 process.on("uncaughtException", (err) => {
-  console.error("[SERVER] Uncaught Exception:", err?.message || err);
+  shutdownOnFatal("Uncaught Exception", err);
 });
 
 start();
