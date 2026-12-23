@@ -1,5 +1,3 @@
-import { logError } from "../utils/logger.js";
-
 const resolveErrorDetails = (err, initialStatus) => {
   if (err.name === "CastError" && err.kind === "ObjectId") {
     return { statusCode: 404, message: "Resource not found" };
@@ -27,12 +25,12 @@ export const notFound = (req, res, next) => {
   next(new Error(`Not Found - ${req.originalUrl}`));
 };
 
-export const errorHandler = async (err, req, res, next) => {
+export const errorHandler = (err, req, res, next) => {
   const initialStatus = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   const { statusCode, message } = resolveErrorDetails(err, initialStatus);
 
-  if (statusCode >= 500 || statusCode === 401) {
-    await logError(err, req);
+  if (statusCode >= 500) {
+    console.error(`[ERROR] ${req.method} ${req.originalUrl}:`, err.message);
   }
 
   res.status(statusCode).json({

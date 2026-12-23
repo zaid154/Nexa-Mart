@@ -104,7 +104,7 @@ export default function Footer() {
         <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center justify-between gap-4 px-4 py-4 text-center text-[13px] sm:flex-row sm:px-6 sm:text-left">
           <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-start">
             <Link to="/products?featured=true" className="hover:underline">Featured</Link>
-            <Link to="/page/contact" className="hover:underline">Help Center</Link>
+            <a href={`mailto:${email}`} className="hover:underline">Help Center</a>
           </div>
 
           <div className="flex items-center gap-2">
