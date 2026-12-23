@@ -274,7 +274,6 @@ const STATUS_NOTES = {
   out_for_delivery: "Order out for delivery",
   delivered: "Order delivered successfully",
   cancelled: "Order cancelled",
-  return_requested: "Customer requested a return",
 };
 
 // Build the trackingHistory array up to (and including) a given status,
@@ -289,23 +288,6 @@ const buildTrackingHistory = (status, orderDate) => {
       status: "cancelled",
       note: STATUS_NOTES.cancelled,
       timestamp: new Date(orderDate.getTime() + 24 * 60 * 60 * 1000),
-    });
-    return history;
-  }
-
-  if (status === "return_requested") {
-    for (const s of STATUS_SEQUENCE) {
-      history.push({
-        status: s,
-        note: STATUS_NOTES[s],
-        timestamp: new Date(orderDate.getTime() + dayOffset * 24 * 60 * 60 * 1000),
-      });
-      dayOffset += 1;
-    }
-    history.push({
-      status: "return_requested",
-      note: STATUS_NOTES.return_requested,
-      timestamp: new Date(orderDate.getTime() + dayOffset * 24 * 60 * 60 * 1000),
     });
     return history;
   }
@@ -343,13 +325,13 @@ const buildOrder = ({ user, itemsSpec, status, paymentMethod, couponCode, discou
 
   const trackingHistory = buildTrackingHistory(status, orderDate);
   const stockReduced = !["pending", "cancelled"].includes(status);
-  const isDelivered = status === "delivered" || status === "return_requested";
+  const isDelivered = status === "delivered";
   const deliveredAt = isDelivered
     ? trackingHistory.find((h) => h.status === "delivered")?.timestamp
     : undefined;
 
   const isPaid =
-    paymentMethod === "razorpay" ? true : status === "delivered" || status === "return_requested";
+    paymentMethod === "razorpay" ? true : status === "delivered";
 
   const order = {
     user: user._id,
@@ -391,14 +373,6 @@ const buildOrder = ({ user, itemsSpec, status, paymentMethod, couponCode, discou
   }
   if (deliveredAt) order.deliveredAt = deliveredAt;
 
-  if (status === "return_requested") {
-    order.returnInfo = {
-      reason: "Item not as expected",
-      description: "Product performance did not match what was advertised; requesting a return.",
-      requestedAt: new Date(deliveredAt.getTime() + 2 * 24 * 60 * 60 * 1000),
-    };
-  }
-
   return order;
 };
 
@@ -419,7 +393,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
   await User.create({
     name: "Mohd Zaid",
     email: "zaidm1323@gmail.com",
-    password: "Zaid@9999201255",
+    password: "zaid@9999201255",
     role: "admin",
     isVerified: true,
     status: "active",
@@ -606,7 +580,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
     {
       user: customers[2],
       itemsSpec: [{ product: byName("Apple Watch Series 4 Gold"), quantity: 1 }],
-      status: "return_requested",
+      status: "delivered",
       paymentMethod: "cod",
       daysAgo: 15,
     },
@@ -647,7 +621,7 @@ export const seedDatabase = async ({ clear = true } = {}) => {
   // Summary
   const featured = products.filter((p) => p.isFeatured).length;
   console.log("\nSeed complete!");
-  console.log("  Super Admin login: zaidm1323@gmail.com / Zaid@9999201255");
+  console.log("  Super Admin login: zaidm1323@gmail.com / zaid@9999201255");
   console.log("  Customer login:    user@shop.com  / User@123");
   console.log(`  Customers:        ${customers.length}`);
   console.log(`  Products:         ${createdProducts.length} (${featured} featured)`);
