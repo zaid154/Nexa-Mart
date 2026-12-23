@@ -21,7 +21,6 @@ import paymentRoutes from "./routes/payment.js";
 import couponRoutes from "./routes/coupon.js";
 import adminRoutes from "./routes/admin.js";
 import settingsRoutes from "./routes/settings.js";
-import pageRoutes, { adminPageRouter } from "./routes/page.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 const HOST = "0.0.0.0";
@@ -105,9 +104,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/coupons", couponRoutes);
-app.use("/api/pages", pageRoutes);
 app.use("/api/admin/settings", settingsRoutes);
-app.use("/api/admin/pages", adminPageRouter);
 app.use("/api/admin", adminRoutes);
 
 // Redirect web root requests to frontend application

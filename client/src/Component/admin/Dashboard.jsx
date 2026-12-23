@@ -18,10 +18,8 @@ import {
   formatINR,
   formatCompactINR,
   formatShortDate,
-  formatDateTime,
   statusLabel,
   statusBadgeClass,
-  humanizeKey,
 } from "../../utils/format.js";
 
 const STAT_CARD = "card border-t-2 border-t-accent-500 px-5 py-4";
@@ -118,18 +116,6 @@ export default function Dashboard() {
           </div>
         </div>
         <div className={STAT_CARD}>
-          <div className={STAT_LABEL}>Pending returns</div>
-          <div className={`${STAT_VALUE}${stats.pendingReturns ? " text-warning" : ""}`}>
-            {stats.pendingReturns}
-          </div>
-        </div>
-        <div className={STAT_CARD}>
-          <div className={STAT_LABEL}>Refunds due</div>
-          <div className={`${STAT_VALUE}${stats.refundsDue ? " text-warning" : ""}`}>
-            {stats.refundsDue}
-          </div>
-        </div>
-        <div className={STAT_CARD}>
           <div className={STAT_LABEL}>Low stock</div>
           <div className={`${STAT_VALUE}${stats.lowStock ? " text-warning" : ""}`}>
             {stats.lowStock}
@@ -173,7 +159,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6">
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3.5">
             <h3 className="text-sm font-bold">Recent Orders</h3>
@@ -204,40 +190,6 @@ export default function Dashboard() {
                       <td>
                         <span className={`badge ${statusBadgeClass(o.status)}`}>{statusLabel(o.status)}</span>
                       </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3.5">
-            <h3 className="text-sm font-bold">Recent Activity</h3>
-            <Link to="/admin/logs" className="text-link text-sm">View all</Link>
-          </div>
-          {(stats.recentActivity || []).length === 0 ? (
-            <p className="px-4 py-4 text-sm text-ink-500">No activity yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Action</th>
-                    <th>User</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.recentActivity.map((a) => (
-                    <tr key={a._id}>
-                      {/* Recent activity needs the time of day, not just the date. */}
-                      <td className="whitespace-nowrap font-mono text-[13px]">
-                        {formatDateTime(a.createdAt)}
-                      </td>
-                      <td>{humanizeKey(a.action)}</td>
-                      <td>{a.actor?.name || "-"}</td>
                     </tr>
                   ))}
                 </tbody>

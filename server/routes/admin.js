@@ -1,10 +1,9 @@
 import express from "express";
 import {
-  getStats, getLogs, exportOrders, exportProducts,
+  getStats, exportOrders, exportProducts,
   getAllOrders, getOrderByIdAdmin, updateOrderStatus, updateOrderShipment, updatePaymentStatus,
-  approveReturn, rejectReturn, updateRefund, processRazorpayRefund,
-  addOrderNote, bulkUpdateOrders, getReturnRequests,
-  getAllUsers, updateUserRole, updateUserStatus, deleteUser
+  addOrderNote, bulkUpdateOrders,
+  getAllUsers, updateUserRole, updateUserStatus, deleteUser,
 } from "../controllers/admin.js";
 import { protect, admin } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
@@ -13,9 +12,6 @@ import {
   updateOrderStatusSchema,
   updateShipmentSchema,
   updatePaymentStatusSchema,
-  adminNoteBodySchema,
-  updateRefundSchema,
-  razorpayRefundSchema,
   addOrderNoteSchema,
   bulkUpdateOrdersSchema,
   updateUserRoleSchema,
@@ -26,25 +22,19 @@ const router = express.Router();
 
 router.use(protect, admin);
 
-// Dashboard stats & exports
+// Dashboard stats & CSV exports
 router.get("/stats", getStats);
-router.get("/logs", getLogs);
 router.get("/export/orders", exportOrders);
 router.get("/export/products", exportProducts);
 
-// Order management & returns
+// Order management
 router.get("/orders", getAllOrders);
 router.get("/orders/:id", validate(orderIdParamSchema), getOrderByIdAdmin);
 router.post("/orders/bulk", validate(bulkUpdateOrdersSchema), bulkUpdateOrders);
 router.put("/orders/:id/status", validate(updateOrderStatusSchema), updateOrderStatus);
 router.put("/orders/:id/shipment", validate(updateShipmentSchema), updateOrderShipment);
 router.put("/orders/:id/payment", validate(updatePaymentStatusSchema), updatePaymentStatus);
-router.put("/orders/:id/return/approve", validate(adminNoteBodySchema), approveReturn);
-router.put("/orders/:id/return/reject", validate(adminNoteBodySchema), rejectReturn);
-router.put("/orders/:id/refund", validate(updateRefundSchema), updateRefund);
-router.post("/orders/:id/refund/razorpay", validate(razorpayRefundSchema), processRazorpayRefund);
 router.post("/orders/:id/notes", validate(addOrderNoteSchema), addOrderNote);
-router.get("/returns", getReturnRequests);
 
 // User management
 router.get("/users", getAllUsers);

@@ -25,21 +25,16 @@ const OrdersPage = lazy(() => import("./Component/Orders.jsx"));
 const OrderDetailsPage = lazy(() => import("./Component/OrderDetails.jsx"));
 const InvoicePage = lazy(() => import("./Component/Invoice.jsx"));
 const NotFoundPage = lazy(() => import("./Component/NotFound.jsx"));
-const StaticPage = lazy(() => import("./Component/staticPage.jsx"));
 
-// Lazy-loaded admin pages
 const AdminLayout = lazy(() => import("./Component/admin/Layout.jsx"));
 const AdminDashboardPage = lazy(() => import("./Component/admin/Dashboard.jsx"));
 const AdminProductsPage = lazy(() => import("./Component/admin/Products.jsx"));
 const AdminProductFormPage = lazy(() => import("./Component/admin/ProductForm.jsx"));
 const AdminOrdersPage = lazy(() => import("./Component/admin/Orders.jsx"));
 const AdminOrderDetailPage = lazy(() => import("./Component/admin/OrderDetail.jsx"));
-const AdminReturnsPage = lazy(() => import("./Component/admin/Returns.jsx"));
 const AdminUsersPage = lazy(() => import("./Component/admin/Users.jsx"));
 const AdminCouponsPage = lazy(() => import("./Component/admin/Coupons.jsx"));
 const AdminSettingsPage = lazy(() => import("./Component/admin/Settings.jsx"));
-const AdminLogsPage = lazy(() => import("./Component/admin/Logs.jsx"));
-const AdminPagesPage = lazy(() => import("./Component/admin/Pages.jsx"));
 
 function PageLoader() {
   return <Loader full />;
@@ -62,7 +57,6 @@ export default function App() {
               <Route path="/verify-otp" element={<VerifyOtpPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/page/:slug" element={<StaticPage />} />
 
               {/* Protected user routes */}
               <Route
@@ -129,12 +123,9 @@ export default function App() {
                 <Route path="products/:id/edit" element={<AdminProductFormPage />} />
                 <Route path="orders" element={<AdminOrdersPage />} />
                 <Route path="orders/:id" element={<AdminOrderDetailPage />} />
-                <Route path="returns" element={<AdminReturnsPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
-                <Route path="pages" element={<AdminPagesPage />} />
                 <Route path="coupons" element={<AdminCouponsPage />} />
                 <Route path="settings" element={<AdminSettingsPage />} />
-                <Route path="logs" element={<AdminLogsPage />} />
               </Route>
 
               <Route path="*" element={<NotFoundPage />} />

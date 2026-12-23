@@ -19,13 +19,6 @@ const STEPS = [
   ["delivered", "Delivered"],
 ];
 
-const RETURN_NOTES = {
-  return_requested: "Return request submitted and awaiting review.",
-  return_approved: "Return approved. Pickup/refund processing is underway.",
-  return_rejected: "Return request was rejected by the seller.",
-  returned: "Order returned and stock restored.",
-};
-
 const safeUrl = (url) => {
   try {
     const u = new URL(url);
@@ -124,8 +117,7 @@ export default function OrderDetailsPage() {
   const addr = order.shippingAddress || {};
   const status = (order.status || "pending").toLowerCase();
   const isCancelled = status === "cancelled";
-  const returnNote = RETURN_NOTES[status];
-  const stepIdx = returnNote ? STEPS.length - 1 : Math.max(0, STEPS.findIndex(([k]) => k === status));
+  const stepIdx = Math.max(0, STEPS.findIndex(([k]) => k === status));
   const actions = orderActions(order);
   const s = order.shipment || {};
   const trackingUrl = safeUrl(s.trackingUrl);
@@ -168,7 +160,6 @@ export default function OrderDetailsPage() {
           )}
         </div>
 
-        {returnNote && <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">{returnNote}</p>}
         {isCancelled ? (
           <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">This order was cancelled.</p>
         ) : (

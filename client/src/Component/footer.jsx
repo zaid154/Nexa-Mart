@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api/client.js";
 import { useSettings } from "../context/settings.jsx";
 
 const SOCIAL_PATHS = {
@@ -23,7 +21,6 @@ const SOCIALS = [
   { key: "github", label: "GitHub" },
 ];
 
-const POLICY_SLUGS = ["privacy", "terms", "shipping", "returns", "refund", "cancellation"];
 const colTitle = "mb-3 text-2xs font-medium uppercase tracking-wider text-ink-300";
 const colLink = "block py-1 text-[13px] text-ink-100 hover:text-white hover:underline";
 
@@ -39,15 +36,7 @@ export default function Footer() {
   const social = settings.social || {};
   const storefront = settings.storefront || {};
 
-  const [pages, setPages] = useState([]);
-
-  useEffect(() => {
-    api.get("/pages").then((res) => setPages(res.data.pages || [])).catch(() => {});
-  }, []);
-
   const activeSocial = SOCIALS.filter((item) => social[item.key]);
-  const companyPages = pages.filter((p) => !POLICY_SLUGS.includes(p.slug));
-  const policyPages = pages.filter((p) => POLICY_SLUGS.includes(p.slug));
   const year = new Date().getFullYear();
   const brand = site.name || "NexaMart";
   const email = site.supportEmail || "zaidm1323@gmail.com";
@@ -58,38 +47,20 @@ export default function Footer() {
   return (
     <footer className="mt-auto bg-footer text-ink-100">
       <div className="mx-auto w-full max-w-[1280px] px-4 py-10 sm:px-6">
-        <div className="grid gap-8 md:grid-cols-3 lg:grid-cols-5">
+        <div className="grid gap-8 md:grid-cols-3 lg:grid-cols-4">
           <div>
-            <h4 className={colTitle}>About</h4>
-            <Link to="/page/about" className={colLink}>About Us</Link>
-            <Link to="/page/contact" className={colLink}>Contact Us</Link>
+            <h4 className={colTitle}>Store</h4>
             <Link to="/products" className={colLink}>All Products</Link>
             <Link to="/products?featured=true" className={colLink}>Featured</Link>
+            <Link to="/cart" className={colLink}>Shopping Cart</Link>
+            <Link to="/wishlist" className={colLink}>Wishlist</Link>
           </div>
 
           <div>
             <h4 className={colTitle}>Help</h4>
             <Link to="/orders" className={colLink}>Track Order</Link>
-            <Link to="/page/shipping" className={colLink}>Shipping</Link>
-            <Link to="/page/returns" className={colLink}>Returns</Link>
+            <Link to="/profile" className={colLink}>My Account</Link>
             <a href={`mailto:${email}`} className={colLink}>Customer Care</a>
-          </div>
-
-          <div>
-            <h4 className={colTitle}>Policy</h4>
-            {policyPages.length > 0 ? (
-              policyPages.map((p) => (
-                <Link key={p.slug} to={`/page/${p.slug}`} className={colLink}>{p.title}</Link>
-              ))
-            ) : (
-              <>
-                <Link to="/page/terms" className={colLink}>Terms of Use</Link>
-                <Link to="/page/privacy" className={colLink}>Privacy Policy</Link>
-              </>
-            )}
-            {companyPages.slice(0, 2).map((p) => (
-              <Link key={p.slug} to={`/page/${p.slug}`} className={colLink}>{p.title}</Link>
-            ))}
           </div>
 
           <div>

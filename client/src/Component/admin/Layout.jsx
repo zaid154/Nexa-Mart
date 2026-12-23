@@ -4,23 +4,18 @@ import {
   IconGrid,
   IconBox,
   IconCart,
-  IconRefresh,
   IconUser,
   IconStar,
   IconShield,
-  IconList,
 } from "../icons.jsx";
 
 const NAV = [
   { to: "/admin", end: true, label: "Dashboard", icon: IconGrid },
   { to: "/admin/products", label: "Products", icon: IconBox },
   { to: "/admin/orders", label: "Orders", icon: IconCart },
-  { to: "/admin/returns", label: "Returns", icon: IconRefresh },
   { to: "/admin/users", label: "Users", icon: IconUser },
   { to: "/admin/coupons", label: "Coupons", icon: IconStar },
-  { to: "/admin/pages", label: "Pages", icon: IconList },
   { to: "/admin/settings", label: "Settings", icon: IconShield },
-  { to: "/admin/logs", label: "Logs", icon: IconList },
 ];
 
 const linkCls = ({ isActive }) =>

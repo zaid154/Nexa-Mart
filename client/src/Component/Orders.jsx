@@ -21,11 +21,6 @@ const FILTERS = [
   { key: "transit", label: "In transit", statuses: ["shipped", "out_for_delivery"] },
   { key: "delivered", label: "Delivered", statuses: ["delivered"] },
   { key: "cancelled", label: "Cancelled", statuses: ["cancelled"] },
-  {
-    key: "returns",
-    label: "Returns",
-    statuses: ["return_requested", "return_approved", "return_rejected", "returned"],
-  },
 ];
 
 const PER_PAGE = 8;

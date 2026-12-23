@@ -6,7 +6,6 @@ import asyncHandler from "express-async-handler";
 import Coupon from "../models/coupon.js";
 import User from "../models/user.js";
 import { validateCoupon, normalizeCode } from "../utils/coupon.js";
-import { logActivity } from "../utils/logger.js";
 
 const throwHttpError = (res, statusCode, message) => {
   res.status(statusCode);
@@ -96,16 +95,7 @@ export const createCoupon = asyncHandler(async (req, res) => {
     startsAt: startsAt || undefined,
     expiresAt: expiresAt || undefined,
     isActive: isActive !== false,
-  });
-
-  await logActivity({
-    type: "admin_action",
-    actor: req.user._id,
-    action: "coupon_created",
-    meta: { code: coupon.code },
-    ip: req.ip,
-  });
-
+  });
   res.status(201).json({ coupon: couponToView(coupon) });
 });
 
@@ -140,16 +130,7 @@ export const updateCoupon = asyncHandler(async (req, res) => {
     throwHttpError(res, 400, "Percent discount cannot be more than 100");
   }
 
-  await coupon.save();
-
-  await logActivity({
-    type: "admin_action",
-    actor: req.user._id,
-    action: "coupon_updated",
-    meta: { code: coupon.code },
-    ip: req.ip,
-  });
-
+  await coupon.save();
   res.json({ coupon: couponToView(coupon) });
 });
 
@@ -158,15 +139,6 @@ export const deleteCoupon = asyncHandler(async (req, res) => {
   const coupon = await Coupon.findById(req.params.id);
   if (!coupon) throwHttpError(res, 404, "Coupon not found");
 
-  await coupon.deleteOne();
-
-  await logActivity({
-    type: "admin_action",
-    actor: req.user._id,
-    action: "coupon_deleted",
-    meta: { code: coupon.code },
-    ip: req.ip,
-  });
-
+  await coupon.deleteOne();
   res.json({ message: "Coupon deleted" });
 });

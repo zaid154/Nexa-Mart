@@ -1,7 +1,6 @@
 import asyncHandler from "express-async-handler";
 import Settings from "../models/settings.js";
 import { sendMail } from "../services/email.js";
-import { logActivity } from "../utils/logger.js";
 import { isValidRazorpayKeyId } from "../config/razorpay.js";
 
 const NUMERIC_LIMITS = {
@@ -135,13 +134,6 @@ export const updateSettings = asyncHandler(async (req, res) => {
   }
 
   await settings.save();
-  await logActivity({
-    type: "admin_action",
-    actor: req.user._id,
-    action: "settings_updated",
-    meta: { sections: Object.keys(req.body) },
-    ip: req.ip,
-  });
 
   res.json({ settings: maskSecrets(settings), message: "Settings saved" });
 });

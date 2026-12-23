@@ -12,7 +12,6 @@ import {
   getRefreshCookieOptions,
   REFRESH_COOKIE,
 } from "../services/token.js";
-import { logActivity } from "../utils/logger.js";
 
 const OTP_ERROR_MESSAGES = {
   expired: "OTP has expired",
@@ -117,7 +116,6 @@ export const registerUser = asyncHandler(async (req, res) => {
 
   const user = await User.create({ name, email: normalizedEmail, password, isVerified: false });
   await createAndSendOtp({ email: normalizedEmail, name, purpose: "verify" });
-  await logActivity({ type: "auth", actor: user._id, action: "register", meta: { email }, ip: req.ip });
 
   res.status(201).json({
     message: "Account created. Please verify your email with the OTP sent.",
@@ -146,7 +144,6 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   await User.updateOne({ _id: user._id }, { $set: { isVerified: true } });
 
   const token = await issueSession(user, res);
-  await logActivity({ type: "auth", actor: user._id, action: "email_verified", ip: req.ip });
   res.json({ user: sanitizeUser(user), token, message: "Email verified successfully" });
 });
 
@@ -171,7 +168,6 @@ export const loginUser = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: normalizeEmail(email), isDeleted: { $ne: true } }).select("+password");
 
   if (!user || !(await user.matchPassword(password))) {
-    await logActivity({ type: "security", action: "login_failed", meta: { email }, ip: req.ip });
     throwHttpError(res, 401, "Invalid email or password");
   }
 
@@ -189,7 +185,6 @@ export const loginUser = asyncHandler(async (req, res) => {
   }
 
   const token = await issueSession(user, res);
-  await logActivity({ type: "login", actor: user._id, action: "login_success", ip: req.ip });
   res.json({ user: sanitizeUser(user), token });
 });
 
@@ -232,8 +227,6 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.refreshTokens = [];
   await otp.deleteOne();
   await user.save();
-
-  await logActivity({ type: "auth", actor: user._id, action: "password_reset", ip: req.ip });
   res.json({ message: "Password reset successfully. You can now log in." });
 });
 

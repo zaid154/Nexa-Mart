@@ -3,38 +3,29 @@ import { useParams, Link } from "react-router-dom";
 import api from "../../api/client.js";
 import Loader from "../loader.jsx";
 import { useToast } from "../../context/toast.jsx";
-import { useConfirm } from "../../context/confirm.jsx";
 import TrackingHistory from "../trackingHistory.jsx";
 import {
   formatINR,
   formatDateTime,
   statusLabel,
   statusBadgeClass,
-  refundStatusLabel,
-  refundBadgeClass,
   paymentMethodLabel,
   ADMIN_FORWARD_STATUSES,
 } from "../../utils/format.js";
 
-const REFUND_STATUSES = ["none", "pending", "initiated", "processing", "completed", "failed"];
 const EMPTY_SHIP = { courierName: "", trackingNumber: "", trackingUrl: "", estimatedDelivery: "" };
-const EMPTY_REFUND = { status: "none", amount: 0, reason: "", transactionId: "", notes: "" };
 
 export default function AdminOrderDetail() {
   const { id } = useParams();
   const toast = useToast();
-  const confirm = useConfirm();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refunding, setRefunding] = useState(false);
   const [savingShip, setSavingShip] = useState(false);
   const [newStatus, setNewStatus] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [adminNote, setAdminNote] = useState("");
-  const [returnNote, setReturnNote] = useState("");
   const [ship, setShip] = useState(EMPTY_SHIP);
-  const [refund, setRefund] = useState(EMPTY_REFUND);
 
   const load = () => {
     setLoading(true);
@@ -42,10 +33,8 @@ export default function AdminOrderDetail() {
       .get(`/admin/orders/${id}`)
       .then((res) => {
         const o = res.data.order;
-        const r = o.refund || {};
         const s = o.shipment || {};
         setOrder(o);
-        setRefund({ status: r.status || "none", amount: r.amount || 0, reason: r.reason || "", transactionId: r.transactionId || "", notes: r.notes || "" });
         setShip({
           courierName: s.courierName || "",
           trackingNumber: s.trackingNumber || "",
@@ -119,31 +108,7 @@ export default function AdminOrderDetail() {
     }
   };
 
-  const refundViaRazorpay = async () => {
-    const amount = refund.amount || order.totalPrice;
-    const ok = await confirm({
-      title: "Refund via Razorpay?",
-      message: `This will send ${formatINR(amount)} back to the customer's original payment method. This cannot be undone.`,
-      confirmLabel: "Refund now",
-    });
-    if (!ok) return;
-    setRefunding(true);
-    try {
-      await api.post(`/admin/orders/${order._id}/refund/razorpay`, { amount, reason: refund.reason });
-      toast.success("Refund issued via Razorpay");
-      load();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setRefunding(false);
-    }
-  };
-
   const a = order.shippingAddress || {};
-  const canAutoRefund =
-    order.paymentMethod === "razorpay" &&
-    order.isPaid &&
-    !["completed", "processing"].includes(order.refund?.status);
 
   return (
     <div>
@@ -249,47 +214,6 @@ export default function AdminOrderDetail() {
             <div><label className="label">Tracking URL (optional)</label><input className="input" type="url" placeholder="https://track.courier.com/..." value={ship.trackingUrl} onChange={(e) => setShip((s) => ({ ...s, trackingUrl: e.target.value }))} /></div>
             <div><label className="label">Estimated Delivery (optional)</label><input className="input" type="date" value={ship.estimatedDelivery} onChange={(e) => setShip((s) => ({ ...s, estimatedDelivery: e.target.value }))} /></div>
             <button className="btn btn-outline w-full" onClick={saveShip} disabled={savingShip}>{savingShip ? "Saving..." : "Save tracking details"}</button>
-          </div>
-
-          {order.status === "return_requested" && (
-            <div className="card space-y-3 p-5">
-              <h3 className="text-2xs font-bold uppercase tracking-wider text-ink-400">Return Request</h3>
-              <p className="text-sm text-ink-700"><strong>Reason:</strong> {order.returnInfo?.reason}</p>
-              {order.returnInfo?.description && <p className="text-sm text-ink-500">{order.returnInfo.description}</p>}
-              {order.returnInfo?.imageUrls?.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {order.returnInfo.imageUrls.map((url, i) => (
-                    <img key={i} src={url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="h-20 w-20 rounded border border-ink-100 bg-white object-cover" />
-                  ))}
-                </div>
-              )}
-              <textarea className="textarea" placeholder="Admin note..." value={returnNote} onChange={(e) => setReturnNote(e.target.value)} />
-              <div className="flex gap-2">
-                <button className="btn" onClick={() => run(() => api.put(`/admin/orders/${order._id}/return/approve`, { adminNote: returnNote }), "Return approved")}>Approve</button>
-                <button className="btn btn-danger" onClick={() => run(() => api.put(`/admin/orders/${order._id}/return/reject`, { adminNote: returnNote }), "Return rejected")}>Reject</button>
-              </div>
-            </div>
-          )}
-
-          <div className="card space-y-3 p-5">
-            <h3 className="text-2xs font-bold uppercase tracking-wider text-ink-400">Refund Management</h3>
-            {order.refund?.status !== "none" && <span className={`badge ${refundBadgeClass(order.refund.status)}`}>{refundStatusLabel(order.refund.status)}</span>}
-            {canAutoRefund && (
-              <div>
-                <button className="btn w-full" onClick={refundViaRazorpay} disabled={refunding}>{refunding ? "Processing refund..." : "Refund via Razorpay (auto)"}</button>
-                <p className="mt-1.5 text-xs text-ink-400">Manual form below is for COD or bank-transfer refunds.</p>
-              </div>
-            )}
-            <div>
-              <label className="label">Status</label>
-              <select className="select" value={refund.status} onChange={(e) => setRefund({ ...refund, status: e.target.value })}>
-                {REFUND_STATUSES.map((s) => <option key={s} value={s}>{refundStatusLabel(s)}</option>)}
-              </select>
-            </div>
-            <div><label className="label">Amount</label><input className="input" type="number" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: Number(e.target.value) })} /></div>
-            <div><label className="label">Transaction ID</label><input className="input" value={refund.transactionId} onChange={(e) => setRefund({ ...refund, transactionId: e.target.value })} /></div>
-            <div><label className="label">Notes</label><textarea className="textarea" value={refund.notes} onChange={(e) => setRefund({ ...refund, notes: e.target.value })} /></div>
-            <button className="btn w-full" onClick={() => run(() => api.put(`/admin/orders/${order._id}/refund`, refund), "Refund updated")}>Save refund</button>
           </div>
 
           <div className="card space-y-3 p-5">

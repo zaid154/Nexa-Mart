@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_STATUSES, REFUND_STATUSES, isValidTrackingUrl } from "../services/order.js";
+import { ORDER_STATUSES, isValidTrackingUrl } from "../services/order.js";
 import { objectIdSchema } from "./order.js";
 
 const emptyToUndefined = (schema) =>
@@ -147,20 +147,6 @@ export const updateOrderStatusSchema = requireIdAndBody({
 });
 export const updateShipmentSchema = requireIdAndBody(shipmentFields);
 export const updatePaymentStatusSchema = requireIdAndBody({ isPaid: z.boolean() });
-export const adminNoteBodySchema = requireIdAndBody({ adminNote: optionalString(500) });
-
-export const updateRefundSchema = requireIdAndBody({
-  status: z.enum(REFUND_STATUSES).optional(),
-  amount: optionalNumber,
-  reason: optionalString(300),
-  transactionId: optionalString(120),
-  notes: optionalString(500),
-});
-
-export const razorpayRefundSchema = requireIdAndBody({
-  amount: emptyToUndefined(z.coerce.number().positive().optional()),
-  reason: optionalString(300),
-});
 
 export const addOrderNoteSchema = requireIdAndBody({
   note: z.string().trim().min(1, "Note is required").max(500),

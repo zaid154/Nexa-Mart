@@ -3,7 +3,6 @@ import Product from "../models/product.js";
 import Review from "../models/review.js";
 import { productToView } from "../utils/productView.js";
 import { generateSku, getCategoryAttributes } from "../utils/sku.js";
-import { logActivity } from "../utils/logger.js";
 import { isCloudinaryEnabled, uploadImageBuffer } from "../config/cloudinary.js";
 
 const ACTIVE_PRODUCTS_FILTER = { isDeleted: { $ne: true }, status: { $ne: "draft" } };
@@ -194,8 +193,6 @@ export const createProduct = asyncHandler(async (req, res) => {
     specs: parseJsonField(req.body.specs, {}),
     attributes: parseJsonField(req.body.attributes, {}),
   });
-
-  logActivity(req, "product_created", { productId: product._id, name: product.name });
   res.status(201).json({ product: productToView(req, product) });
 });
 
@@ -219,7 +216,6 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (req.files?.length) product.images = [...product.images, ...(await processUploadedFiles(req.files))];
 
   await product.save();
-  logActivity(req, "product_updated", { productId: product._id });
   res.json({ product: productToView(req, product) });
 });
 
@@ -232,7 +228,5 @@ export const deleteProduct = asyncHandler(async (req, res) => {
   product.status = "draft";
   product.isActive = false;
   await product.save();
-
-  logActivity(req, "product_deleted", { productId: product._id });
   res.json({ message: "Product deleted successfully" });
 });

@@ -1,6 +1,6 @@
 import "./product.js";
 import mongoose from "mongoose";
-import { ORDER_STATUSES, REFUND_STATUSES } from "../services/order.js";
+import { ORDER_STATUSES } from "../services/order.js";
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -69,25 +69,6 @@ const orderSchema = new mongoose.Schema(
       trackingUrl: { type: String, trim: true, default: "" },
       estimatedDelivery: Date,
       shippedAt: Date,
-    },
-
-    // Returns & Refunds
-    returnInfo: {
-      reason: String,
-      description: String,
-      images: [{ data: { type: Buffer, required: true }, contentType: { type: String, required: true } }],
-      requestedAt: Date,
-      processedAt: Date,
-      adminNote: String,
-    },
-    refund: {
-      status: { type: String, enum: REFUND_STATUSES, default: "none" },
-      amount: { type: Number, default: 0 },
-      reason: String,
-      transactionId: String,
-      notes: String,
-      initiatedAt: Date,
-      completedAt: Date,
     },
 
     adminNotes: [
