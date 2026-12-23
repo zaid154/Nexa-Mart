@@ -80,7 +80,7 @@ export default function CatalogPage() {
       if (val) next.set("keyword", val);
     } else if (val && val !== "All") next.set(key, val);
     else next.delete(key);
-    next.set("page", "1");
+    if (key !== "page") next.set("page", "1");
     setSearchParams(next);
   };
 
@@ -156,7 +156,9 @@ export default function CatalogPage() {
 
         <section className="flex flex-col gap-4 md:col-span-3">
           <div className="panel flex flex-wrap items-center justify-between gap-3 p-3.5">
-            <span className="text-xs font-medium text-slate-600">Showing <strong className="text-slate-900">{products.length}</strong> of {total} products</span>
+            <span className="text-xs font-medium text-slate-600">
+              {loading ? "Loading products..." : <>Showing <strong className="text-slate-900">{products.length}</strong> of {total} products</>}
+            </span>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">Sort By:</span>
               <select value={activeSort} onChange={(e) => updateParam("sort", e.target.value)} className="select w-auto py-1.5 text-xs">
