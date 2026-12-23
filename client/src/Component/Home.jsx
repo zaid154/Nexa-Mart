@@ -8,7 +8,7 @@ const CATEGORIES = [
   { name: "Smartphones", image: "/images/products/iphone-13-pro/1.webp", path: "/products?category=Smartphones" },
   { name: "Laptops", image: "/images/products/apple-macbook-pro-14-inch-space-grey/1.webp", path: "/products?category=Laptops" },
   { name: "Audio", image: "/images/products/apple-airpods-max-silver/1.webp", path: "/products?category=Audio" },
-  { name: "Smartwatches", image: "/images/products/apple-watch-series-4-gold/1.webp", path: "/products?category=Smartwatches" },
+  { name: "Watches", image: "/images/products/apple-watch-series-4-gold/1.webp", path: "/products?category=Watches" },
   { name: "Accessories", image: "/images/products/apple-magsafe-battery-pack/1.webp", path: "/products?category=Accessories" },
   { name: "Tablets", image: "/images/products/ipad-mini-2021-starlight/1.webp", path: "/products?category=Tablets" },
 ];
