@@ -18,7 +18,7 @@ Full-stack MERN electronics e-commerce storefront and admin panel built with Rea
 - **Product Pages:** Image gallery with color swatches, stock status, specs table, wishlist toggle, share link, related products, and verified-delivery reviews.
 - **Cart & Wishlist:** Persistent cart and wishlist, quantity controls, coupon apply/remove preview, dynamic free-shipping threshold calculation.
 - **3-Step Checkout:** Multi-address book (up to 10 saved addresses), order summary, coupon discount, and payment selection (**Razorpay** test mode or **Cash on Delivery**).
-- **Order Tracking & Invoices:** Order history, 7-step tracking timeline, courier metadata (partner, AWB, tracking URL, ETA) with optional Shiprocket live AWB tracking (`SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD`), order cancellation, return requests with proof image uploads, and printable GST tax invoices.
+- **Order Tracking & Invoices:** Order history, 7-step tracking timeline, courier metadata (partner, AWB, tracking URL, ETA) with optional Shiprocket live AWB tracking (`SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD`), order cancellation, and printable GST tax invoices.
 - **Auth & Security:** Email OTP verification & password reset (Brevo HTTPS API / SMTP), JWT access tokens in memory, HttpOnly refresh cookie with atomic rotation, Zod v4 request validation, Helmet, CORS, rate limiting, and `express-mongo-sanitize`.
 - **Reliability:** Atomic `$gte` stock reservation with rollback, atomic coupon usage caps, `idempotencyKey` duplicate-order guard, constant-time Razorpay HMAC-SHA256 verification bound to the stored order ID, and idempotent webhooks (`WebhookEvent` TTL dedupe).
 
@@ -26,13 +26,10 @@ Full-stack MERN electronics e-commerce storefront and admin panel built with Rea
 Role-protected (`role: "admin"`) management views:
 - **Dashboard (`/admin`):** KPI counts, revenue, low-stock count, 30-day sales chart (Recharts), order status breakdown, and recent activity.
 - **Products (`/admin/products`, `/new`, `/:id/edit`):** Search, status filter, create/edit with Cloudinary/buffer image upload, specs/attributes/benefits editor, soft delete, and CSV export.
-- **Orders (`/admin/orders`, `/:id`):** Search, status/payment/date filters, pagination, bulk status transitions, courier tracking updates, internal notes, manual & Razorpay refunds, and CSV export.
-- **Returns (`/admin/returns`):** Review return requests and proof images, approve/reject, mark returned (auto-restores stock).
+- **Orders (`/admin/orders`, `/:id`):** Search, status/payment/date filters, pagination, bulk status transitions, courier tracking updates, internal notes, manual payment-status updates, and CSV export.
 - **Coupons (`/admin/coupons`):** Percentage/fixed coupons with min order, max discount, total & per-user limits, start/expiry dates, and active toggle.
 - **Users (`/admin/users`):** List users, update roles/status, soft-delete (with self-action guards).
-- **Pages (`/admin/pages`):** Manage CMS pages (`about`, `contact`, `faq`, `privacy`, `terms`, `shipping`, `returns`).
-- **Settings (`/admin/settings`):** Configure SMTP, email templates, site info, company/GST/invoice signature, security limits, Razorpay keys, social links, and storefront content.
-- **Logs (`/admin/logs`):** Paginated audit trail and error logs.
+- **Settings (`/admin/settings`):** Configure SMTP, site info, company/GST/invoice signature, security limits, Razorpay keys, social links, and storefront content.
 
 ---
 
@@ -61,26 +58,24 @@ Nexa-Mart/
 │   │   │   ├── Login.jsx, Register.jsx, VerifyOtp.jsx, ForgotPassword.jsx, ResetPassword.jsx
 │   │   │   ├── navbar.jsx, footer.jsx, searchBar.jsx, productCard.jsx, icons.jsx, ...
 │   │   │   └── admin/           # Layout, Dashboard, Products, ProductForm, Orders,
-│   │   │                        # OrderDetail, Returns, Users, Coupons, Pages, Settings, Logs
+│   │   │                        # OrderDetail, Users, Coupons, Settings
 │   │   ├── App.jsx
 │   │   └── main.jsx
 │   └── vercel.json
 ├── server/
 │   ├── config/                  # cloudinary.js, db.js, env.js, razorpay.js, storefrontDefaults.js
-│   ├── controllers/             # admin, auth, cart, coupon, order, page, payment, product, review, settings, wishlist
+│   ├── controllers/             # admin, auth, cart, coupon, order, payment, product, review, settings, wishlist
 │   ├── middleware/              # auth.js, error.js, optionalAuth.js, upload.js, validate.js
-│   ├── models/                  # activityLog, coupon, order, otp, page, product, review, settings, user, webhookEvent
+│   ├── models/                  # coupon, order, otp, product, review, settings, user, webhookEvent
 │   ├── routes/                  # One route file per controller
 │   ├── services/                # email.js, emailTemplates.js, order.js, token.js
-│   ├── utils/                   # coupon.js, logger.js, productView.js, sku.js
+│   ├── utils/                   # coupon.js, orderView.js, productView.js, sku.js
 │   ├── validators/              # api.js, auth.js, order.js
 │   ├── seed/                    # catalogue.js, cloudinaryMap.js, seedData.js
 │   ├── seedData.js              # CLI entrypoint for npm run seed
 │   └── server.js
 ├── dev.js                       # Runs server + client dev servers together
 ├── package.json
-├── render.yaml
-├── vercel.json
 └── .env.example
 ```
 
@@ -140,15 +135,14 @@ npm run build
 | **Health** | `GET /api/health` |
 | **Auth** | `POST /api/auth/{register,verify-otp,resend-otp,login,forgot-password,reset-password,refresh,logout}`, `GET/PUT /api/auth/profile` |
 | **Products** | `GET /api/products`, `/collections`, `/filters`, `/category-attributes`, `/:id`, `/:id/image/:imageId`, `/:id/review-eligibility`, `POST /:id/reviews`, `GET /api/products/admin/list`, `POST/PUT/DELETE /api/products` |
-| **Reviews** | `GET /api/reviews/product/:productId`, `GET /eligibility`, `POST /product/:productId`, `DELETE /api/reviews/:id` |
+| **Reviews** | `GET /api/reviews/product/:productId`, `GET /api/reviews/product/:productId/eligibility`, `POST /api/reviews/product/:productId`, `DELETE /api/reviews/:id` |
 | **Cart** | `GET/POST/DELETE /api/cart`, `PUT/DELETE /api/cart/:productId` |
 | **Wishlist** | `GET/POST /api/wishlist`, `DELETE /api/wishlist/:productId` |
 | **Coupons** | `POST /api/coupons/validate`, `GET/POST /api/coupons`, `PUT/DELETE /api/coupons/:id` |
-| **Orders** | `GET /api/orders/return-reasons`, `POST /api/orders`, `GET /api/orders/my`, `GET /api/orders/:id`, `GET /api/orders/:id/tracking`, `PUT /api/orders/:id/cancel`, `POST /api/orders/:id/return`, `GET /api/orders/:id/return-image/:imageId` |
+| **Orders** | `POST /api/orders`, `GET /api/orders/my`, `GET /api/orders/:id`, `GET /api/orders/:id/tracking`, `PUT /api/orders/:id/cancel` |
 | **Payments** | `POST /api/payment/razorpay/:orderId`, `POST /api/payment/verify`, `POST /api/payment/webhook` |
-| **Pages** | `GET /api/pages`, `GET /api/pages/:slug`, `GET/POST /api/admin/pages`, `PUT/DELETE /api/admin/pages/:slug` |
 | **Settings** | `GET /api/admin/settings/{public,invoice}`, `GET/PUT /api/admin/settings`, `POST /api/admin/settings/test-email` |
-| **Admin** | `GET /api/admin/{stats,logs,returns,users,orders,orders/:id}`, `GET /api/admin/export/{orders,products}`, `POST /api/admin/orders/{bulk,:id/notes,:id/refund/razorpay}`, `PUT /api/admin/orders/:id/{status,shipment,payment,return/approve,return/reject,refund}`, `PUT /api/admin/users/:id/{role,status}`, `DELETE /api/admin/users/:id` |
+| **Admin** | `GET /api/admin/{stats,users,orders,orders/:id}`, `GET /api/admin/export/{orders,products}`, `POST /api/admin/orders/{bulk,:id/notes}`, `PUT /api/admin/orders/:id/{status,shipment,payment}`, `PUT /api/admin/users/:id/{role,status}`, `DELETE /api/admin/users/:id` |
 
 ---
 
